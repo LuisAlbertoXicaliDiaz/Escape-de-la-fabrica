@@ -10,10 +10,17 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Habilidad principal de R-01: pulso eléctrico.
 /// Detecta la tecla configurada, respeta un tiempo de espera (cooldown), muestra un mensaje
-/// en la consola y genera una onda eléctrica visual temporal alrededor de R-01.
+/// en la consola, genera una onda eléctrica visual temporal alrededor de R-01 y avisa
+/// a los objetos interesados (por ejemplo, las puertas) mediante el evento PulsoEmitido.
 /// </summary>
 public class ElectricPulse : MonoBehaviour
 {
+    /// <summary>
+    /// Se dispara cada vez que R-01 emite un pulso. Lleva la posición desde donde salió.
+    /// Los mecanismos (como PulseDoor) se suscriben a este evento.
+    /// </summary>
+    public static event Action<Vector3> PulsoEmitido;
+
     [Header("Entrada")]
     [Tooltip("Tecla que activa el pulso eléctrico.")]
     [SerializeField] private KeyCode teclaPulso = KeyCode.E;
@@ -82,12 +89,15 @@ public class ElectricPulse : MonoBehaviour
     }
 
     /// <summary>
-    /// Acción del pulso: mensaje en consola y onda visual.
+    /// Acción del pulso: mensaje en consola, onda visual y aviso a los mecanismos.
     /// </summary>
     private void EmitirPulso()
     {
         Debug.Log("R-01 ha emitido un pulso eléctrico");
         CrearOnda();
+
+        // Avisa a los mecanismos suscritos (puertas, etc.) desde dónde salió el pulso.
+        PulsoEmitido?.Invoke(transform.position);
     }
 
     /// <summary>
