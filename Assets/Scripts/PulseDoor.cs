@@ -2,13 +2,18 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// Puerta que se abre una sola vez cuando R-01 emite un pulso eléctrico dentro de su alcance.
+/// Puerta que se abre una sola vez cuando R-01 emite un pulso eléctrico dentro de su alcance,
+/// pero únicamente si el interruptor asignado ya estaba activado ANTES de ese pulso.
 /// Empieza cerrada (con su collider sólido bloqueando el paso) y, al abrirse, se desplaza
 /// hacia arriba y se queda abierta.
 /// Escucha el evento ElectricPulse.PulsoEmitido; no lee ninguna tecla por su cuenta.
 /// </summary>
 public class PulseDoor : MonoBehaviour
 {
+    [Header("Interruptor")]
+    [Tooltip("Interruptor que debe estar activado para que la puerta responda a los pulsos.")]
+    [SerializeField] private PulseSwitch interruptor;
+
     [Header("Activación")]
     [Tooltip("Distancia máxima (en unidades) entre el pulso y la superficie de la puerta para que se abra.")]
     [SerializeField] private float distanciaActivacion = 4f;
@@ -22,6 +27,11 @@ public class PulseDoor : MonoBehaviour
 
     // Una vez true, la puerta ya no reacciona a más pulsos.
     private bool abierta = false;
+
+    // Estado del interruptor al final del frame anterior. Como el pulso se emite durante Update,
+    // este valor es el estado que tenía el interruptor ANTES del pulso actual, sin importar
+    // en qué orden reciban el evento el interruptor y la puerta.
+    private bool interruptorActivoAntesDelPulso = false;
 
     private Collider colision;
 
@@ -42,20 +52,40 @@ public class PulseDoor : MonoBehaviour
             Debug.LogWarning("PulseDoor: el Collider tiene 'Is Trigger' activado, por lo que no bloqueará el paso. " +
                              "Desactívalo.", this);
         }
+
+        if (interruptor == null)
+        {
+            Debug.LogWarning("PulseDoor: no hay un interruptor asignado. La puerta no se abrirá. " +
+                             "Arrastra el objeto Interruptor al campo Interruptor.", this);
+        }
+        else
+        {
+            // Estado inicial del interruptor.
+            interruptorActivoAntesDelPulso = interruptor.EstaActivado;
+        }
     }
 
     private void OnEnable()
     {
         // Solo se escucha el pulso mientras la puerta siga cerrada.
-        if (!abierta)
-        {
-            ElectricPulse.PulsoEmitido += AlRecibirPulso;
-        }
+        if (abierta) return;
+
+        // Primero se quita (no hace nada si no estaba suscrita) para evitar suscripciones duplicadas.
+        ElectricPulse.PulsoEmitido -= AlRecibirPulso;
+        ElectricPulse.PulsoEmitido += AlRecibirPulso;
     }
 
     private void OnDisable()
     {
         ElectricPulse.PulsoEmitido -= AlRecibirPulso;
+    }
+
+    // Al final de cada frame se guarda el estado del interruptor para el siguiente pulso.
+    private void LateUpdate()
+    {
+        if (abierta || interruptor == null) return;
+
+        interruptorActivoAntesDelPulso = interruptor.EstaActivado;
     }
 
     /// <summary>
@@ -65,11 +95,19 @@ public class PulseDoor : MonoBehaviour
     {
         if (abierta) return;
 
-        if (colision == null)
-    {
-        Debug.LogWarning("PulseDoor: no hay Collider para comprobar el alcance.", this);
-        return;
-    }
+        if (interruptor == null)
+        {
+            Debug.LogWarning("PulseDoor: no hay un interruptor asignado, la puerta no se abrirá.", this);
+            return;
+        }
+
+        // El interruptor debía estar activado antes de este pulso: un pulso que acaba de
+        // activarlo no abre la puerta, hace falta otro pulso.
+        if (!interruptorActivoAntesDelPulso)
+        {
+            Debug.Log("PulseDoor: el interruptor aún no está activado, el pulso se ignora.");
+            return;
+        }
 
         // Distancia desde el pulso hasta el punto más cercano de la puerta.
         Vector3 puntoCercano = colision != null ? colision.ClosestPoint(origen) : transform.position;
