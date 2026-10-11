@@ -1,84 +1,236 @@
 fileFormatVersion: 2
 guid: 4ef7cc5b5cfbbc243b30e1f0527e4ea7
 ModelImporter:
-  serializedVersion: 23
-  fileIDToRecycleName:
-    100000: Building_Small_Factory_Ceiling_Tile
-    100002: Building_Small_Factory_Entrance
-    100004: Building_Small_Factory_Wall_Tile
-    100006: Building_Small_Factory_Wall_Top_1
-    100008: Building_Small_Factory_Wall_Top_2
-    100010: Building_Small_Factory_Wall_Windows_Small
-    100012: Building_Small_Factory_Wall_Windows_Small_Hole
-    100014: //RootNode
-    100016: Factory_Door_1
-    100018: Factory_Door_2
-    100020: Factory_Wall_Tile
-    100022: Cube.001
-    100024: Factory_Small_Door
-    100026: Factory_Small_El_Props
-    100028: Building_Small_Factory_Wall_Windows_Tall
-    400000: Building_Small_Factory_Ceiling_Tile
-    400002: Building_Small_Factory_Entrance
-    400004: Building_Small_Factory_Wall_Tile
-    400006: Building_Small_Factory_Wall_Top_1
-    400008: Building_Small_Factory_Wall_Top_2
-    400010: Building_Small_Factory_Wall_Windows_Small
-    400012: Building_Small_Factory_Wall_Windows_Small_Hole
-    400014: //RootNode
-    400016: Factory_Door_1
-    400018: Factory_Door_2
-    400020: Factory_Wall_Tile
-    400022: Cube.001
-    400024: Factory_Small_Door
-    400026: Factory_Small_El_Props
-    400028: Building_Small_Factory_Wall_Windows_Tall
-    2100000: Building_Small_Factory
-    2100002: Building_Small_Factory_Entrance
-    2100004: No Name
-    2100006: Hangar_Wooden_Small_Room
-    2300000: Building_Small_Factory_Ceiling_Tile
-    2300002: Building_Small_Factory_Entrance
-    2300004: Building_Small_Factory_Wall_Tile
-    2300006: Building_Small_Factory_Wall_Top_1
-    2300008: Building_Small_Factory_Wall_Top_2
-    2300010: Building_Small_Factory_Wall_Windows_Small
-    2300012: Building_Small_Factory_Wall_Windows_Small_Hole
-    2300014: Factory_Door_1
-    2300016: Factory_Door_2
-    2300018: Factory_Wall_Tile
-    2300020: Cube.001
-    2300022: Factory_Small_Door
-    2300024: Factory_Small_El_Props
-    2300026: Building_Small_Factory_Wall_Windows_Tall
-    3300000: Building_Small_Factory_Ceiling_Tile
-    3300002: Building_Small_Factory_Entrance
-    3300004: Building_Small_Factory_Wall_Tile
-    3300006: Building_Small_Factory_Wall_Top_1
-    3300008: Building_Small_Factory_Wall_Top_2
-    3300010: Building_Small_Factory_Wall_Windows_Small
-    3300012: Building_Small_Factory_Wall_Windows_Small_Hole
-    3300014: Factory_Door_1
-    3300016: Factory_Door_2
-    3300018: Factory_Wall_Tile
-    3300020: Cube.001
-    3300022: Factory_Small_Door
-    3300024: Factory_Small_El_Props
-    3300026: Building_Small_Factory_Wall_Windows_Tall
-    4300000: Building_Small_Factory_Wall_Windows_Small
-    4300002: Building_Small_Factory_Wall_Windows_Small_Hole
-    4300004: Building_Small_Factory_Wall_Top_2
-    4300006: Building_Small_Factory_Wall_Top_1
-    4300008: Building_Small_Factory_Ceiling_Tile
-    4300010: Building_Small_Factory_Entrance
-    4300012: Building_Small_Factory_Wall_Tile
-    4300014: Factory_Door_2
-    4300016: Factory_Wall_Tile
-    4300018: Factory_Door_1
-    4300020: Factory_Small_El_Props
-    4300022: Cube.001
-    4300024: Factory_Small_Door
-    4300026: Building_Small_Factory_Wall_Windows_Tall
+  serializedVersion: 24600
+  internalIDToNameTable:
+  - first:
+      1: 100000
+    second: Building_Small_Factory_Ceiling_Tile
+  - first:
+      1: 100002
+    second: Building_Small_Factory_Entrance
+  - first:
+      1: 100004
+    second: Building_Small_Factory_Wall_Tile
+  - first:
+      1: 100006
+    second: Building_Small_Factory_Wall_Top_1
+  - first:
+      1: 100008
+    second: Building_Small_Factory_Wall_Top_2
+  - first:
+      1: 100010
+    second: Building_Small_Factory_Wall_Windows_Small
+  - first:
+      1: 100012
+    second: Building_Small_Factory_Wall_Windows_Small_Hole
+  - first:
+      1: 100014
+    second: //RootNode
+  - first:
+      1: 100016
+    second: Factory_Door_1
+  - first:
+      1: 100018
+    second: Factory_Door_2
+  - first:
+      1: 100020
+    second: Factory_Wall_Tile
+  - first:
+      1: 100022
+    second: Cube.001
+  - first:
+      1: 100024
+    second: Factory_Small_Door
+  - first:
+      1: 100026
+    second: Factory_Small_El_Props
+  - first:
+      1: 100028
+    second: Building_Small_Factory_Wall_Windows_Tall
+  - first:
+      4: 400000
+    second: Building_Small_Factory_Ceiling_Tile
+  - first:
+      4: 400002
+    second: Building_Small_Factory_Entrance
+  - first:
+      4: 400004
+    second: Building_Small_Factory_Wall_Tile
+  - first:
+      4: 400006
+    second: Building_Small_Factory_Wall_Top_1
+  - first:
+      4: 400008
+    second: Building_Small_Factory_Wall_Top_2
+  - first:
+      4: 400010
+    second: Building_Small_Factory_Wall_Windows_Small
+  - first:
+      4: 400012
+    second: Building_Small_Factory_Wall_Windows_Small_Hole
+  - first:
+      4: 400014
+    second: //RootNode
+  - first:
+      4: 400016
+    second: Factory_Door_1
+  - first:
+      4: 400018
+    second: Factory_Door_2
+  - first:
+      4: 400020
+    second: Factory_Wall_Tile
+  - first:
+      4: 400022
+    second: Cube.001
+  - first:
+      4: 400024
+    second: Factory_Small_Door
+  - first:
+      4: 400026
+    second: Factory_Small_El_Props
+  - first:
+      4: 400028
+    second: Building_Small_Factory_Wall_Windows_Tall
+  - first:
+      21: 2100000
+    second: Building_Small_Factory
+  - first:
+      21: 2100002
+    second: Building_Small_Factory_Entrance
+  - first:
+      21: 2100004
+    second: No Name
+  - first:
+      21: 2100006
+    second: Hangar_Wooden_Small_Room
+  - first:
+      23: 2300000
+    second: Building_Small_Factory_Ceiling_Tile
+  - first:
+      23: 2300002
+    second: Building_Small_Factory_Entrance
+  - first:
+      23: 2300004
+    second: Building_Small_Factory_Wall_Tile
+  - first:
+      23: 2300006
+    second: Building_Small_Factory_Wall_Top_1
+  - first:
+      23: 2300008
+    second: Building_Small_Factory_Wall_Top_2
+  - first:
+      23: 2300010
+    second: Building_Small_Factory_Wall_Windows_Small
+  - first:
+      23: 2300012
+    second: Building_Small_Factory_Wall_Windows_Small_Hole
+  - first:
+      23: 2300014
+    second: Factory_Door_1
+  - first:
+      23: 2300016
+    second: Factory_Door_2
+  - first:
+      23: 2300018
+    second: Factory_Wall_Tile
+  - first:
+      23: 2300020
+    second: Cube.001
+  - first:
+      23: 2300022
+    second: Factory_Small_Door
+  - first:
+      23: 2300024
+    second: Factory_Small_El_Props
+  - first:
+      23: 2300026
+    second: Building_Small_Factory_Wall_Windows_Tall
+  - first:
+      33: 3300000
+    second: Building_Small_Factory_Ceiling_Tile
+  - first:
+      33: 3300002
+    second: Building_Small_Factory_Entrance
+  - first:
+      33: 3300004
+    second: Building_Small_Factory_Wall_Tile
+  - first:
+      33: 3300006
+    second: Building_Small_Factory_Wall_Top_1
+  - first:
+      33: 3300008
+    second: Building_Small_Factory_Wall_Top_2
+  - first:
+      33: 3300010
+    second: Building_Small_Factory_Wall_Windows_Small
+  - first:
+      33: 3300012
+    second: Building_Small_Factory_Wall_Windows_Small_Hole
+  - first:
+      33: 3300014
+    second: Factory_Door_1
+  - first:
+      33: 3300016
+    second: Factory_Door_2
+  - first:
+      33: 3300018
+    second: Factory_Wall_Tile
+  - first:
+      33: 3300020
+    second: Cube.001
+  - first:
+      33: 3300022
+    second: Factory_Small_Door
+  - first:
+      33: 3300024
+    second: Factory_Small_El_Props
+  - first:
+      33: 3300026
+    second: Building_Small_Factory_Wall_Windows_Tall
+  - first:
+      43: 4300000
+    second: Building_Small_Factory_Wall_Windows_Small
+  - first:
+      43: 4300002
+    second: Building_Small_Factory_Wall_Windows_Small_Hole
+  - first:
+      43: 4300004
+    second: Building_Small_Factory_Wall_Top_2
+  - first:
+      43: 4300006
+    second: Building_Small_Factory_Wall_Top_1
+  - first:
+      43: 4300008
+    second: Building_Small_Factory_Ceiling_Tile
+  - first:
+      43: 4300010
+    second: Building_Small_Factory_Entrance
+  - first:
+      43: 4300012
+    second: Building_Small_Factory_Wall_Tile
+  - first:
+      43: 4300014
+    second: Factory_Door_2
+  - first:
+      43: 4300016
+    second: Factory_Wall_Tile
+  - first:
+      43: 4300018
+    second: Factory_Door_1
+  - first:
+      43: 4300020
+    second: Factory_Small_El_Props
+  - first:
+      43: 4300022
+    second: Cube.001
+  - first:
+      43: 4300024
+    second: Factory_Small_Door
+  - first:
+      43: 4300026
+    second: Building_Small_Factory_Wall_Windows_Tall
   externalObjects:
   - first:
       type: UnityEngine:Material
@@ -91,18 +243,18 @@ ModelImporter:
       name: Building_Small_Factory_Entrance
     second: {fileID: 2100000, guid: 450c4918cae994c4fa74e3a213fdb741, type: 2}
   materials:
-    importMaterials: 1
+    materialImportMode: 1
     materialName: 0
     materialSearch: 1
     materialLocation: 1
+    searchTexturesGlobally: 1
   animations:
     legacyGenerateAnimations: 4
     bakeSimulation: 0
     resampleCurves: 1
     optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
     motionNodeName: 
-    rigImportErrors: 
-    rigImportWarnings: 
     animationImportErrors: 
     animationImportWarnings: 
     animationRetargetingWarnings: 
@@ -124,25 +276,43 @@ ModelImporter:
     meshCompression: 0
     addColliders: 0
     useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    preBakeConvexCollisionMesh: 0
+    preBakeTriangleCollisionMesh: 1
+    importPhysicalCameras: 1
     importVisibility: 1
     importBlendShapes: 1
     importCameras: 1
     importLights: 1
+    nodeNameCollisionStrategy: 0
+    fileIdsGeneration: 1
     swapUVChannels: 0
     generateSecondaryUV: 0
     useFileUnits: 1
-    optimizeMeshForGPU: 1
     keepQuads: 0
     weldVertices: 1
+    bakeAxisConversion: 0
     preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    importUVs: -1
+    importVertexColors: 1
+    meshOptimizationFlags: -1
     indexFormat: 0
     secondaryUVAngleDistortion: 8
     secondaryUVAreaDistortion: 15.000001
     secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 0
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
     secondaryUVPackMargin: 4
     useFileScale: 1
-    previousCalculatedGlobalScale: 1
-    hasPreviousCalculatedGlobalScale: 0
+    strictVertexDataChecks: 0
   tangentSpace:
     normalSmoothAngle: 60
     normalImportMode: 0
@@ -151,10 +321,11 @@ ModelImporter:
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
     blendShapeNormalImportMode: 1
     normalSmoothingSource: 0
+    calculateBlendshapeNormalsDeltaFromImportedNormals: 1
+  referencedClips: []
   importAnimation: 1
-  copyAvatar: 0
   humanDescription:
-    serializedVersion: 2
+    serializedVersion: 3
     human: []
     skeleton: []
     armTwist: 0.5
@@ -164,13 +335,19 @@ ModelImporter:
     armStretch: 0.05
     legStretch: 0.05
     feetSpacing: 0
+    globalScale: 1
     rootMotionBoneName: 
     hasTranslationDoF: 0
     hasExtraRoot: 0
     skeletonHasParents: 1
   lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
   animationType: 0
   humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 0
+  importBlendShapeDeformPercent: 0
+  remapMaterialsIfMaterialImportModeIsNone: 1
   additionalBone: 0
   userData: 
   assetBundleName: 
