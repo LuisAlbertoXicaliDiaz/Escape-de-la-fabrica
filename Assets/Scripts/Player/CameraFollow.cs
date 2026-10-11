@@ -1,87 +1,145 @@
+
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
-/// Cámara de seguimiento en tercera persona.
-/// La cámara se mantiene detrás del objetivo (en el eje -Z del mundo), a una altura y
-/// distancia configurables, y lo sigue con un movimiento suavizado.
-/// El ángulo de la cámara es fijo: no hay rotación con el ratón.
+/// Cámara en tercera persona con rotación de 360 grados.
+/// Compatible con el nuevo Input System de Unity.
 /// </summary>
 public class CameraFollow : MonoBehaviour
 {
     [Header("Objetivo")]
-    [Tooltip("Objeto que la cámara debe seguir (arrastra aquí el objeto Player).")]
     [SerializeField] private Transform objetivo;
 
     [Header("Posición de la cámara")]
-    [Tooltip("Distancia horizontal entre la cámara y el objetivo, hacia atrás (eje -Z).")]
     [SerializeField] private float distancia = 6f;
+    [SerializeField] private float altura = 1.5f;
 
-    [Tooltip("Altura de la cámara por encima del objetivo.")]
-    [SerializeField] private float altura = 3.5f;
+    [Header("Rotación con el mouse")]
+    [SerializeField] private float sensibilidadMouse = 0.15f;
+    [SerializeField] private float anguloMinimo = -25f;
+    [SerializeField] private float anguloMaximo = 65f;
 
     [Header("Suavidad")]
-    [Tooltip("Tiempo en segundos que tarda la cámara en alcanzar al objetivo. 0 = sin retraso.")]
     [SerializeField] private float tiempoSuavizado = 0.15f;
 
-    // Velocidad interna que usa SmoothDamp para suavizar el movimiento.
     private Vector3 velocidadActual;
+    private float rotacionHorizontal;
+    private float rotacionVertical = 15f;
 
     private void Start()
     {
         if (objetivo == null)
         {
-            Debug.LogWarning("CameraFollow: no hay objetivo asignado. Arrastra el objeto Player al campo Objetivo.");
+            Debug.LogError(
+                "CameraFollow: asigna el objeto Player en Objetivo."
+            );
+            enabled = false;
             return;
         }
 
-        // Se coloca la cámara directamente en su posición inicial para evitar un salto al empezar.
+        Vector3 angulos = transform.eulerAngles;
+        rotacionHorizontal = angulos.y;
+
         transform.position = CalcularPosicionDeseada();
         transform.rotation = CalcularRotacion();
+
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
     }
 
-    // LateUpdate se ejecuta después de Update, cuando el jugador ya se ha movido en este frame.
     private void LateUpdate()
     {
         if (objetivo == null) return;
+
+        // Escape libera el cursor.
+        if (Keyboard.current != null &&
+            Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        // Clic izquierdo vuelve a capturar el cursor.
+        if (Mouse.current != null &&
+            Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        // Rotación de cámara con el mouse.
+        if (Mouse.current != null &&
+            Cursor.lockState == CursorLockMode.Locked)
+        {
+            Vector2 movimientoMouse = Mouse.current.delta.ReadValue();
+
+            rotacionHorizontal +=
+                movimientoMouse.x * sensibilidadMouse;
+
+            rotacionVertical -=
+                movimientoMouse.y * sensibilidadMouse;
+
+            rotacionVertical = Mathf.Clamp(
+                rotacionVertical,
+                anguloMinimo,
+                anguloMaximo
+            );
+        }
 
         Vector3 posicionDeseada = CalcularPosicionDeseada();
 
         if (tiempoSuavizado > 0f)
         {
             transform.position = Vector3.SmoothDamp(
-                transform.position, posicionDeseada, ref velocidadActual, tiempoSuavizado);
+                transform.position,
+                posicionDeseada,
+                ref velocidadActual,
+                tiempoSuavizado
+            );
         }
         else
         {
             transform.position = posicionDeseada;
         }
 
-        // La rotación depende solo de la distancia y la altura, así que la vista es estable.
         transform.rotation = CalcularRotacion();
     }
 
-    /// <summary>
-    /// Posición a la que la cámara quiere llegar: detrás y por encima del objetivo.
-    /// </summary>
     private Vector3 CalcularPosicionDeseada()
     {
-        Vector3 desplazamiento = new Vector3(0f, altura, -distancia);
-        return objetivo.position + desplazamiento;
+        Quaternion rotacion = Quaternion.Euler(
+            rotacionVertical,
+            rotacionHorizontal,
+            0f
+        );
+
+        Vector3 puntoObjetivo =
+            objetivo.position + Vector3.up * altura;
+
+        Vector3 desplazamiento =
+            rotacion * new Vector3(0f, 0f, -distancia);
+
+        return puntoObjetivo + desplazamiento;
     }
 
-    /// <summary>
-    /// Rotación fija que apunta desde la cámara hacia el objetivo, según el desplazamiento configurado.
-    /// </summary>
     private Quaternion CalcularRotacion()
     {
-        Vector3 haciaObjetivo = new Vector3(0f, -altura, distancia);
+        Vector3 puntoObjetivo =
+            objetivo.position + Vector3.up * altura;
 
-        // Evita un error si distancia y altura son ambas 0.
-        if (haciaObjetivo.sqrMagnitude < 0.0001f)
-        {
+        Vector3 direccion =
+            puntoObjetivo - transform.position;
+
+        if (direccion.sqrMagnitude < 0.0001f)
             return transform.rotation;
-        }
 
-        return Quaternion.LookRotation(haciaObjetivo);
+        return Quaternion.LookRotation(direccion);
+    }
+
+    private void OnDisable()
+    {
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 }
