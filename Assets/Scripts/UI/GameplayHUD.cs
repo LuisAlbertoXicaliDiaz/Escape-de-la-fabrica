@@ -261,7 +261,7 @@ public class GameplayHUD : MonoBehaviour
         var pa = Panel(r, "PanelAyuda", new Vector2(0, 0), new Vector2(32, 32), new Vector2(560, 150));
         panelAyuda = pa.gameObject;
         var ayuda = Texto(pa.transform, "Controles",
-            "<b><color=#4CE6FF>CONTROLES</color></b>\nWASD  mover    ·    Espacio  saltar    ·    Shift  rodar\nE  pulso eléctrico    ·    F  interactuar\nRatón  cámara    ·    Esc  liberar cursor",
+            "<b><color=#4CE6FF>CONTROLES</color></b>\nWASD  mover    ·    Espacio  saltar    ·    Shift  rodar\nE  pulso eléctrico    ·    F  interactuar\nRatón  cámara    ·    " + (FindAnyObjectByType<MenuPausa>() != null ? "Esc / P  pausa" : "Esc  liberar cursor"),
             19, new Color(0.88f, 0.95f, 1f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(8, 0), new Vector2(520, 130));
         ayuda.supportRichText = true;
     }

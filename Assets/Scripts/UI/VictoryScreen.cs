@@ -10,7 +10,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Interfaz de victoria del nivel.
 /// Escucha el evento ExitTrigger.NivelCompletado: muestra un panel con el mensaje de victoria,
-/// detiene el control de R-01 y permite reiniciar el nivel pulsando R.
+/// detiene el control de R-01 y permite reiniciar el nivel pulsando R (o volver al menú principal con M).
 /// La interfaz se construye por código al empezar, así que basta con añadir este componente
 /// a un objeto vacío de la escena.
 /// </summary>
@@ -19,6 +19,8 @@ public class VictoryScreen : MonoBehaviour
     [Header("Textos")]
     [SerializeField] private string titulo = "¡R-01 ha escapado de la fábrica!";
     [SerializeField] private string instrucciones = "Pulsa R para reiniciar el nivel";
+    [SerializeField] private string instruccionesMenu = "M · volver al menú principal";
+    [SerializeField] private string escenaMenu = "MenuPrincipal";
 
     [Header("Colores")]
     [SerializeField] private Color colorFondo = new Color(0f, 0f, 0f, 0.75f);
@@ -28,6 +30,9 @@ public class VictoryScreen : MonoBehaviour
     // Raíz del panel; permanece oculta hasta la victoria.
     private GameObject panel;
     private bool mostrada = false;
+
+    /// <summary>True desde que se muestra la pantalla de victoria (el menú de pausa ya no se abre).</summary>
+    public bool Mostrada => mostrada;
 
     private void Awake()
     {
@@ -49,23 +54,30 @@ public class VictoryScreen : MonoBehaviour
 
     private void Update()
     {
-        if (!mostrada) return;
+        if (!mostrada || Transicion.EnCurso) return;
 
         if (TeclaReinicioPulsada())
-        {
-            // Recarga la escena actual: todo vuelve a su estado inicial.
-            Scene actual = SceneManager.GetActiveScene();
+            Transicion.FundirYEjecutar(Recargar);
+        else if (TeclaMenuPulsada() && Application.CanStreamedLevelBeLoaded(escenaMenu))
+            Transicion.IrAEscena(escenaMenu);
+    }
+
+    /// <summary>Recarga la escena actual: todo vuelve a su estado inicial.</summary>
+    public static void Recargar()
+    {
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+        Scene actual = SceneManager.GetActiveScene();
 #if UNITY_EDITOR
-            // En el editor, una escena que no está en Build Settings tiene buildIndex -1: se recarga por ruta.
-            if (actual.buildIndex < 0)
-            {
-                UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
-                    actual.path, new LoadSceneParameters(LoadSceneMode.Single));
-                return;
-            }
-#endif
-            SceneManager.LoadScene(actual.buildIndex);
+        // En el editor, una escena que no está en Build Settings tiene buildIndex -1: se recarga por ruta.
+        if (actual.buildIndex < 0)
+        {
+            UnityEditor.SceneManagement.EditorSceneManager.LoadSceneInPlayMode(
+                actual.path, new LoadSceneParameters(LoadSceneMode.Single));
+            return;
         }
+#endif
+        SceneManager.LoadScene(actual.buildIndex);
     }
 
     /// <summary>
@@ -116,6 +128,8 @@ public class VictoryScreen : MonoBehaviour
 
         CrearTexto("Titulo", titulo, 72, colorTitulo, fuente, new Vector2(0f, 60f));
         CrearTexto("Instrucciones", instrucciones, 40, colorInstrucciones, fuente, new Vector2(0f, -60f));
+        if (Application.CanStreamedLevelBeLoaded(escenaMenu))
+            CrearTexto("InstruccionesMenu", instruccionesMenu, 30, new Color(1f, 1f, 1f, 0.7f), fuente, new Vector2(0f, -130f));
     }
 
     private void CrearTexto(string nombre, string contenido, int tamano, Color color, Font fuente, Vector2 posicion)
@@ -156,6 +170,18 @@ public class VictoryScreen : MonoBehaviour
         return teclado != null && teclado.rKey.wasPressedThisFrame;
 #elif ENABLE_LEGACY_INPUT_MANAGER
         return Input.GetKeyDown(KeyCode.R);
+#else
+        return false;
+#endif
+    }
+
+    private bool TeclaMenuPulsada()
+    {
+#if ENABLE_INPUT_SYSTEM
+        Keyboard teclado = Keyboard.current;
+        return teclado != null && teclado.mKey.wasPressedThisFrame;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetKeyDown(KeyCode.M);
 #else
         return false;
 #endif

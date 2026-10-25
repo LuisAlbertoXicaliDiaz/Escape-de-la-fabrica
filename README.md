@@ -18,8 +18,9 @@ Los registros de mantenimiento repartidos por el mapa cuentan qué ocurrió en l
 | **E** | Pulso eléctrico |
 | **F** | Interactuar (paneles, puertas, objetos) |
 | **Ratón** | Girar la cámara |
-| **Esc / clic** | Liberar / capturar el cursor |
+| **Esc / P** | Menú de pausa (Esc también vuelve atrás en los submenús) |
 | **R** | Reiniciar el nivel tras la victoria |
+| **M** | Volver al menú principal tras la victoria |
 
 ## 🗺️ Recorrido del nivel
 
@@ -63,6 +64,8 @@ Hay **9 componentes coleccionables** escondidos, **8 registros de mantenimiento*
   - *Torreta eléctrica:* avisa con una carga visible antes de disparar proyectiles esquivables.
 - **Peligros ambientales con aviso previo:** placas electrificadas, vapor, escoria caliente y prensas que nunca atrapan al jugador.
 - **Objetivos, interacción y HUD:** objetivo principal y opcionales, indicaciones contextuales, registros, contador de componentes y recarga del pulso.
+- **Menús:** menú principal con un diorama animado (Jugar, Opciones, Controles, Créditos, Salir) y menú de pausa (Continuar, Reiniciar, Opciones, Controles, Menú principal). Las opciones de volumen de música, volumen de efectos y sensibilidad del ratón se guardan entre partidas.
+- **Música y ambientación:** música generada por código con tres pistas (menú, exploración y alarma durante la evacuación) y fundidos entre escenas. Cielo de atardecer con la silueta de una ciudad industrial, sol bajo, niebla, polvo en suspensión y postprocesado (bloom, ACES, viñeta).
 
 ## 🛠️ Tecnologías
 
@@ -76,14 +79,15 @@ Hay **9 componentes coleccionables** escondidos, **8 registros de mantenimiento*
 ## ▶️ Cómo abrir y jugar
 
 1. Abre el proyecto con **Unity 6000.6.2f1** desde Unity Hub.
-2. Abre la escena `Assets/Scenes/Nivel_FabricaAmpliada.unity`.
-3. Pulsa **Play** y haz clic en la vista *Game* para capturar el ratón.
+2. Abre la escena `Assets/Scenes/MenuPrincipal.unity` (o `Nivel_FabricaAmpliada.unity` para empezar directamente en el nivel).
+3. Pulsa **Play** y elige **Jugar**.
 
 Escenas incluidas:
 
 | Escena | Uso |
 |---|---|
-| `Nivel_FabricaAmpliada` | Nivel completo (escena principal) |
+| `MenuPrincipal` | Menú de inicio (primera escena de la build) |
+| `Nivel_FabricaAmpliada` | Nivel completo |
 | `Nivel_SalaMantenimiento` | Primera versión del nivel, como respaldo |
 | `SampleScene` | Prototipo original con las mecánicas básicas |
 
@@ -92,6 +96,7 @@ Escenas incluidas:
 El nivel **no está colocado a mano**: lo generan scripts de editor a partir de los prefabs del pack industrial. Cada pieza se coloca midiendo su tamaño real.
 
 - Menú **Escape de la Fabrica > Construir Fábrica Ampliada**: regenera `Nivel_FabricaAmpliada`.
+- Menú **Escape de la Fabrica > Construir Menú Principal**: regenera `MenuPrincipal`.
 - Menú **Escape de la Fabrica > Construir Sala de Mantenimiento**: regenera la versión anterior.
 
 > ⚠️ Al reconstruir se pierden los cambios hechos a mano en la escena. Para modificar el nivel de forma permanente, edita los constructores en `Assets/Editor/`.

@@ -1,7 +1,9 @@
 using System.IO;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 /// <summary>
 /// Utilidades para probar Nivel_FabricaAmpliada desde la línea de comandos (Unity en modo batch):
@@ -105,6 +107,90 @@ public static class EjecutarPruebas
         cam.transform.SetPositionAndRotation(new Vector3(20, 200, 75), Quaternion.Euler(90, 0, 0));
         Foto("00_planta", new Vector3(20, 200, 75), new Vector3(20, 0, 75.01f));
         Object.DestroyImmediate(camGO);
+        Debug.Log("[CAPTURAS] Guardadas en " + salida);
+    }
+    /// <summary>
+    /// Capturas con postprocesado del cielo, la iluminación, el menú principal (con su interfaz) y el menú de pausa.
+    /// Las interfaces se construyen invocando su Awake y se dibujan sobre la cámara de captura.
+    /// </summary>
+    public static void CapturasAmbiente()
+    {
+        string salida = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "CapturasAmbiente");
+        Directory.CreateDirectory(salida);
+        var rt = new RenderTexture(1600, 900, 24) { hideFlags = HideFlags.DontSave }; // sobrevive al cambio de escena
+
+        Camera NuevaCamara()
+        {
+            var cam = new GameObject("CamCaptura").AddComponent<Camera>();
+            cam.fieldOfView = 60; cam.farClipPlane = 1500; cam.nearClipPlane = 0.1f;
+            cam.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            cam.targetTexture = rt;
+            return cam;
+        }
+        void Guardar(Camera cam, string nombre)
+        {
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply();
+            RenderTexture.active = null;
+            File.WriteAllBytes(Path.Combine(salida, nombre + ".png"), tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+        }
+        void Interfaz(MonoBehaviour comp, Camera cam)
+        {
+            comp.GetType().GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(comp, null);
+            foreach (var c in comp.GetComponentsInChildren<Canvas>(true))
+            {
+                c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = cam; c.planeDistance = 0.5f;
+            }
+        }
+
+        // Nivel.
+        EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.Escena);
+        var cam1 = NuevaCamara();
+        void Foto(string nombre, Vector3 pos, Vector3 mirar) { cam1.transform.position = pos; cam1.transform.LookAt(mirar); Guardar(cam1, nombre); }
+        Foto("01_exterior_norte", new Vector3(20, 3.5f, 140), new Vector3(30, 8f, 200));
+        Foto("02_exterior_salida", new Vector3(28, 3f, 168), new Vector3(42, 5f, 210));
+        Foto("03_muelle_porton", new Vector3(20, 3f, 112), new Vector3(20, 5f, 140));
+        Foto("04_cielo_oeste", new Vector3(20, 3f, 160), new Vector3(-40, 12f, 170));
+        Foto("05_cielo_sur", new Vector3(30, 3f, 170), new Vector3(30, 10f, 100));
+        Foto("06_taller_inicio", new Vector3(0, 3f, 2), new Vector3(0, 2f, 30));
+        Foto("07_almacen", new Vector3(-18, 3.2f, 26), new Vector3(-40, 1.5f, 45));
+        Foto("08_calderas", new Vector3(-20, 3.5f, 73), new Vector3(-42, 2f, 98));
+        Foto("09_fundicion", new Vector3(50, 4.5f, 84), new Vector3(78, 2f, 118));
+        Foto("10_cielo_alto", new Vector3(20, 3f, 160), new Vector3(25, 60f, 200));
+        var pausa = Object.FindAnyObjectByType<MenuPausa>();
+        Interfaz(pausa, cam1);
+        ((GameObject)typeof(MenuPausa).GetField("raiz", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(pausa)).SetActive(true);
+        typeof(MenuPausa).GetMethod("MostrarPrincipal", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(pausa, null);
+        Foto("11_menu_pausa", new Vector3(0, 3f, 2), new Vector3(0, 2f, 30));
+
+        // Menú principal.
+        EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.EscenaMenu);
+        var camMenu = Camera.main;
+        camMenu.targetTexture = rt;
+        Guardar(camMenu, "12_menu_fondo");
+        Interfaz(Object.FindAnyObjectByType<MenuPrincipal>(), camMenu);
+        var anim = GameObject.Find("R01_Menu").GetComponentInChildren<Animator>();
+        anim.Rebind(); anim.SetBool("Open_Anim", true);
+        for (int i = 0; i < 40; i++) anim.Update(0.1f); // simula la animación de apertura en el editor
+        Guardar(camMenu, "13_menu_principal");
+        // Un primer plano de R-01 con cada estilo (se restaura la preferencia guardada al terminar).
+        var ap = Object.FindAnyObjectByType<AparienciaRobot>();
+        int previo = Ajustes.Estilo;
+        var camRobot = NuevaCamara();
+        camRobot.fieldOfView = 35;
+        Vector3 centroRobot = ap.transform.position + Vector3.up * 1.2f;
+        camRobot.transform.position = centroRobot + ap.transform.forward * 4.2f + Vector3.up * 0.5f;
+        camRobot.transform.LookAt(centroRobot);
+        for (int i = 0; i < ap.Cantidad; i++)
+        {
+            Ajustes.Estilo = i; ap.Aplicar();
+            Guardar(camRobot, "14_estilo_" + i + "_" + ap.Nombre(i));
+        }
+        Ajustes.Estilo = previo;
+        camMenu.targetTexture = null;
         Debug.Log("[CAPTURAS] Guardadas en " + salida);
     }
 }

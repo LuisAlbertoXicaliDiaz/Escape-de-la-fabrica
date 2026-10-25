@@ -36,7 +36,7 @@ public class SecuenciaEscape : MonoBehaviour, IActivable
         sirena.clip = Sonidos.Sirena;
         sirena.loop = true;
         sirena.spatialBlend = 0.3f;
-        sirena.volume = 0.35f;
+        sirena.volume = 0.35f * Ajustes.VolumenEfectos;
         sirena.Play();
 
         var hud = FindAnyObjectByType<GameplayHUD>();

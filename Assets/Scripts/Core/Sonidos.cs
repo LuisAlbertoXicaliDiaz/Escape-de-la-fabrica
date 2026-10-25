@@ -28,8 +28,26 @@ public static class Sonidos
     public static void Reproducir(Component origen, AudioClip clip, float volumen = 1f)
     {
         if (origen == null || clip == null) return;
-        Fuente(origen).PlayOneShot(clip, volumen);
+        Fuente(origen).PlayOneShot(clip, volumen * Ajustes.VolumenEfectos);
     }
+
+    /// <summary>Reproduce un efecto de interfaz sin posición (sigue sonando con el juego en pausa).</summary>
+    public static void Reproducir2D(AudioClip clip, float volumen = 1f)
+    {
+        if (clip == null) return;
+        if (fuente2D == null)
+        {
+            var go = new GameObject("Sonidos2D");
+            Object.DontDestroyOnLoad(go);
+            fuente2D = go.AddComponent<AudioSource>();
+            fuente2D.playOnAwake = false;
+            fuente2D.spatialBlend = 0f;
+            fuente2D.ignoreListenerPause = true;
+        }
+        fuente2D.PlayOneShot(clip, volumen * Ajustes.VolumenEfectos);
+    }
+
+    static AudioSource fuente2D;
 
     /// <summary>AudioSource 3D del objeto, creado con valores razonables la primera vez.</summary>
     public static AudioSource Fuente(Component origen)
@@ -43,6 +61,7 @@ public static class Sonidos
             fuente.minDistance = 3f;
             fuente.maxDistance = 35f;
             fuente.rolloffMode = AudioRolloffMode.Linear;
+            fuente.volume = Ajustes.VolumenEfectos; // afecta a los bucles (zumbidos, sirena)
         }
         return fuente;
     }

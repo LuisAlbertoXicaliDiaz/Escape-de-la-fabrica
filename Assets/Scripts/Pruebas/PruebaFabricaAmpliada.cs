@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Prueba automática de Nivel_FabricaAmpliada en Play Mode, con física real y un teclado simulado.
@@ -94,6 +95,36 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         int canvasIniciales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
         Check(GameObject.Find("HUD_Juego") != null, "El HUD de juego existe (" + canvasIniciales + " canvas en escena)");
         SetEnemigosActivos(false);
+
+        // ---------------- Aspecto de R-01: estilos y visor
+        var apariencia = p.GetComponentInChildren<AparienciaRobot>();
+        Check(apariencia != null && apariencia.Cantidad == 6 && apariencia.EstiloActual >= 0, "R-01 tiene 6 estilos y aplica el elegido");
+        var visor = Array.Find(p.GetComponentsInChildren<Renderer>(), x => x.name == "eyeDome1");
+        Check(visor != null && visor.sharedMaterial.GetColor("_BaseColor").a < 0.6f, "El visor es de cristal (ya no tapa los ojos)");
+        var ojo = Array.Find(p.GetComponentsInChildren<Renderer>(), x => x.name == "l_eye");
+        Check(ojo != null && ojo.sharedMaterial.IsKeywordEnabled("_EMISSION"), "Los ojos de R-01 brillan");
+
+        // ---------------- Música y menú de pausa
+        var musica = FindAnyObjectByType<ReproductorMusica>();
+        Check(musica != null && musica.FuenteActiva.isPlaying && musica.PistaActual == MusicaProcedural.Pista.Exploracion,
+              "Suena la música de exploración");
+        Check(RenderSettings.skybox != null && RenderSettings.skybox.shader.name == "Skybox/Panoramic", "El nivel usa el cielo panorámico");
+        Check(FindAnyObjectByType<MenuPausa>() != null, "El nivel tiene menú de pausa");
+        var camara = FindAnyObjectByType<CameraFollow>();
+        var pulsoJugador = p.GetComponent<ElectricPulse>();
+        yield return Pulsar(Key.Escape);
+        Check(MenuPausa.EnPausa && Time.timeScale == 0f && AudioListener.pause, "Esc pausa el juego (tiempo detenido y efectos en silencio)");
+        Check(!p.enabled && !pulsoJugador.enabled && !camara.enabled && Cursor.lockState == CursorLockMode.None,
+              "En pausa se desactivan el control de R-01 y la cámara, y se libera el cursor");
+        Check(GameObject.Find("MenuPausa_UI") != null, "La interfaz de pausa es visible");
+        Vector3 antesPausa = p.transform.position;
+        Teclas(Key.W); yield return new WaitForSecondsRealtime(0.5f); Teclas(); yield return null;
+        Check((p.transform.position - antesPausa).magnitude < 0.01f, "En pausa R-01 no se mueve");
+        Check(musica.FuenteActiva.isPlaying && !musica.FuenteActiva.mute, "La música sigue sonando en pausa");
+        yield return Pulsar(Key.P);
+        Check(!MenuPausa.EnPausa && Time.timeScale == 1f && !AudioListener.pause && p.enabled && pulsoJugador.enabled && camara.enabled,
+              "P reanuda el juego y devuelve el control");
+        Check(GameObject.Find("MenuPausa_UI") == null, "La interfaz de pausa se oculta al continuar");
 
         Tp(new Vector3(-8.5f, 1.1f, 8.5f)); yield return Esperar(0.3f);
         Check(hud.IndicacionMostrada.Contains("Leer registro"), "Indicación contextual junto al registro: '" + hud.IndicacionMostrada + "'");
@@ -390,6 +421,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         var porton = Por<CompuertaDeslizante>("Porton_Exterior");
         yield return Esperar(6.5f);
         Check(porton.Abierta, "El portón exterior se ha abierto");
+        Check(musica.PistaActual == MusicaProcedural.Pista.Alarma, "Con la evacuación activa suena la música de alarma");
         int victorias = 0;
         Action<GameObject> contar = _ => victorias++;
         ExitTrigger.NivelCompletado += contar;
@@ -405,9 +437,13 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         ExitTrigger.NivelCompletado -= contar;
         var panel = GameObject.Find("PantallaVictoria");
         Check(panel != null && panel.activeInHierarchy, "Pantalla de victoria visible");
+        yield return Pulsar(Key.Escape);
+        Check(!MenuPausa.EnPausa, "Con la pantalla de victoria no se abre el menú de pausa");
 
         // ---------------- Reinicio
-        yield return Pulsar(Key.R); yield return Esperar(2f);
+        yield return Pulsar(Key.R);
+        Check(Transicion.EnCurso, "R reinicia con un fundido a negro");
+        yield return Esperar(2f);
         Referencias();
         Check(Vector3.Distance(p.transform.position, spawn) < 0.3f && !om.EstaCompletado("explorar"), "R reinicia el nivel desde el principio");
         int canvasFinales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
@@ -419,6 +455,30 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         t0 = Time.time;
         while (Time.time - t0 < 6f && Vector3.Distance(p.transform.position, spawn) > 0.5f) yield return null;
         Check(Vector3.Distance(p.transform.position, spawn) < 0.5f, "La zona de caída devuelve al punto de control");
+
+        // ---------------- Menú principal: pausa -> "Menú principal" -> Jugar
+        yield return Pulsar(Key.Escape);
+        typeof(MenuPausa).GetMethod("IrAlMenu", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(FindAnyObjectByType<MenuPausa>(), null);
+        yield return new WaitForSecondsRealtime(2f);
+        var menu = FindAnyObjectByType<MenuPrincipal>();
+        Check(SceneManager.GetActiveScene().name == "MenuPrincipal" && menu != null && menu.PanelActual == "principal",
+              "Desde la pausa se vuelve al menú principal (" + SceneManager.GetActiveScene().name + ")");
+        Check(Time.timeScale == 1f && !AudioListener.pause && !MenuPausa.EnPausa, "Al salir al menú el tiempo y el audio se restablecen");
+        var musicaMenu = FindAnyObjectByType<ReproductorMusica>();
+        Check(musicaMenu != null && musicaMenu.PistaActual == MusicaProcedural.Pista.Menu && musicaMenu.FuenteActiva.isPlaying, "En el menú suena su música");
+        Check(FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() != null, "El menú tiene EventSystem para los clics");
+        int estiloPrevio = Ajustes.Estilo;
+        var aparienciaMenu = FindAnyObjectByType<AparienciaRobot>();
+        menu.CambiarEstilo(1);
+        int estiloElegido = Ajustes.Estilo;
+        Check(estiloElegido == (estiloPrevio + 1) % 6 && aparienciaMenu.EstiloActual == estiloElegido,
+              "El selector cambia el estilo del R-01 del menú (" + aparienciaMenu.Nombre(estiloElegido) + ")");
+        menu.Jugar();
+        yield return new WaitForSecondsRealtime(2.5f);
+        Referencias();
+        Check(SceneManager.GetActiveScene().name == "Nivel_FabricaAmpliada" && p != null && p.enabled, "Jugar carga el nivel con R-01 controlable");
+        Check(p.GetComponentInChildren<AparienciaRobot>().EstiloActual == estiloElegido, "En el nivel R-01 lleva el estilo elegido en el menú");
+        Ajustes.Estilo = estiloPrevio; // deja la preferencia del jugador como estaba
 
         Check(errores == 0, "Sin errores ni excepciones en la consola durante la prueba (" + errores + ")");
         Debug.Log("[PRUEBA] RESULTADO ok=" + oks + " fallos=" + fallos);

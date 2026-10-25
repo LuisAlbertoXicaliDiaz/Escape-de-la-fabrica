@@ -80,10 +80,12 @@ public static partial class ConstructorFabricaAmpliada
         HornearNavMesh(escena, nivel);
         CrearEnemigos(C.Grupo(nivel, "Enemigos"));
         ConfigurarSistemas(escena);
+        Ambientar(escena, nivel);
 
         EditorSceneManager.MarkSceneDirty(escena);
         EditorSceneManager.SaveScene(escena);
         C.AnadirABuildSettings(Escena);
+        OrdenarBuildSettings();
         C.Informe.Add("Escena guardada: " + Escena);
         Debug.Log("[ConstructorAmpliado] " + string.Join("\n", C.Informe));
     }
@@ -448,12 +450,7 @@ public static partial class ConstructorFabricaAmpliada
         C.Colocar(C.Prop("Container_01_Gray"), sur, 90, new Vector3(-30, 0, -55), new Vector3(0.5f, 0, 0.5f));
         C.Colocar(C.Prop("Container_01_Red"), sur, 90, new Vector3(-30, 5.16f, -55), new Vector3(0.5f, 0, 0.5f));
 
-        // Niebla suave: funde el horizonte y da profundidad sin ocultar el nivel.
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.62f, 0.68f, 0.74f);
-        RenderSettings.fogStartDistance = 90f;
-        RenderSettings.fogEndDistance = 420f;
+        // La niebla, el cielo y la luz se configuran en Ambientar (ConstructorFabricaAmpliada.Ambientacion.cs).
     }
 
     /// <summary>Estructura de hormigón a medio construir (pilares, vigas y forjados del Construction Set).</summary>
@@ -588,6 +585,7 @@ public static partial class ConstructorFabricaAmpliada
             Set(anim, "animator", animator);
             if (animator.GetComponent<IgnorarMovimientoRaiz>() == null) animator.gameObject.AddComponent<IgnorarMovimientoRaiz>();
             C.Informe.Add("Animación del robot conectada a " + animator.name + " (RobotFreeAnim desactivado en la escena).");
+            ConfigurarAparienciaRobot(animator.gameObject);
         }
 
         var gestor = C.Raiz(escena, "GestorNivel");
@@ -1107,6 +1105,7 @@ public static partial class ConstructorFabricaAmpliada
             case bool b: p.boolValue = b; break;
             case string s: p.stringValue = s; break;
             case Color col: p.colorValue = col; break;
+            case Vector3 v3: p.vector3Value = v3; break;
             case Object[] arr:
                 p.arraySize = arr.Length;
                 for (int k = 0; k < arr.Length; k++) p.GetArrayElementAtIndex(k).objectReferenceValue = arr[k];
