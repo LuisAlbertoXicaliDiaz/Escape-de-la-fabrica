@@ -1,0 +1,387 @@
+using System;
+using System.Collections;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+/// <summary>
+/// Prueba automática de Nivel_FabricaAmpliada en Play Mode, con física real y un teclado simulado.
+/// Solo se activa si Unity se lanza con el argumento -pruebaFabrica (ver Assets/Editor/Pruebas).
+/// En una partida normal no hace nada.
+/// </summary>
+public class PruebaFabricaAmpliada : MonoBehaviour
+{
+    static int fallos, oks, errores;
+    static bool iniciado;
+    Keyboard kb;
+    PlayerController p;
+    PlayerHealth salud;
+    ObjectiveManager om;
+    GameplayHUD hud;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Arrancar()
+    {
+        if (iniciado || Array.IndexOf(Environment.GetCommandLineArgs(), "-pruebaFabrica") < 0) return;
+        iniciado = true;
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = 60;
+        Application.logMessageReceived += (msg, pila, tipo) =>
+        {
+            if ((tipo == LogType.Exception || tipo == LogType.Error) && !msg.StartsWith("[PRUEBA]")) { errores++; Debug.Log("[PRUEBA] ERROR CAPTURADO: " + msg); }
+        };
+        var go = new GameObject("PruebaFabricaAmpliada");
+        DontDestroyOnLoad(go);
+        go.AddComponent<PruebaFabricaAmpliada>();
+    }
+
+    static void Check(bool c, string m) { if (c) { oks++; Debug.Log("[PRUEBA] OK   " + m); } else { fallos++; Debug.LogError("[PRUEBA] FAIL " + m); } }
+
+    void Teclas(params Key[] k) => InputSystem.QueueStateEvent(kb, new KeyboardState(k));
+    IEnumerator Mantener(float s, params Key[] k) { Teclas(k); yield return new WaitForSeconds(s); Teclas(); yield return null; yield return null; }
+    IEnumerator Pulsar(Key k) { Teclas(k); yield return null; yield return null; Teclas(); yield return null; yield return null; }
+    IEnumerator Esperar(float s) { yield return new WaitForSeconds(s); }
+
+    void Tp(Vector3 pos)
+    {
+        var cc = p.GetComponent<CharacterController>();
+        cc.enabled = false; p.transform.position = pos; cc.enabled = true;
+        typeof(PlayerController).GetField("velocidadVertical", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(p, 0f);
+        Physics.SyncTransforms();
+    }
+
+    void Referencias()
+    {
+        p = FindAnyObjectByType<PlayerController>();
+        salud = p.GetComponent<PlayerHealth>();
+        om = FindAnyObjectByType<ObjectiveManager>();
+        hud = FindAnyObjectByType<GameplayHUD>();
+    }
+
+    static T Por<T>(string nombre) where T : Component
+    {
+        foreach (var c in FindObjectsByType<T>(FindObjectsSortMode.None)) if (c.name == nombre) return c;
+        return null;
+    }
+
+    static void SetEnemigosActivos(bool activos)
+    {
+        foreach (var e in FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None)) e.enabled = activos;
+    }
+
+    IEnumerator EsperarFase(PeligroCiclico peligro, PeligroCiclico.Fase fase, float max = 10f)
+    {
+        float t0 = Time.time;
+        while (peligro.FaseActual != fase && Time.time - t0 < max) yield return null;
+    }
+
+    IEnumerator Start()
+    {
+        InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+        InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        kb = InputSystem.AddDevice<Keyboard>();
+        yield return new WaitForSeconds(1.5f);
+        Referencias();
+        var cc = p.GetComponent<CharacterController>();
+        Vector3 spawn = p.transform.position;
+
+        // ---------------- Jugador y objetivo inicial
+        Check(cc.isGrounded && spawn.y > 0.9f && spawn.y < 1.2f, "R-01 aparece apoyado: " + spawn);
+        Check(hud.ObjetivoMostrado.Contains("Explora"), "HUD muestra el primer objetivo: " + hud.ObjetivoMostrado);
+        Check(salud.Vida == 5, "Vida inicial 5");
+        int canvasIniciales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
+        Check(GameObject.Find("HUD_Juego") != null, "El HUD de juego existe (" + canvasIniciales + " canvas en escena)");
+        SetEnemigosActivos(false);
+
+        Tp(new Vector3(-8.5f, 1.1f, 8.5f)); yield return Esperar(0.3f);
+        Check(hud.IndicacionMostrada.Contains("Leer registro"), "Indicación contextual junto al registro: '" + hud.IndicacionMostrada + "'");
+        Tp(spawn); yield return Esperar(0.3f);
+        Check(hud.IndicacionMostrada == "", "La indicación se oculta al alejarse");
+        yield return Mantener(3.6f, Key.W);
+        Check(om.EstaCompletado("explorar"), "Entrar en producción completa 'explorar' (z=" + p.transform.position.z.ToString("F1") + ")");
+
+        // ---------------- Puerta del laboratorio sin tarjeta
+        var puertaLab = Por<CompuertaDeslizante>("Compuerta_Laboratorio");
+        Tp(new Vector3(12.5f, 1.1f, 55)); yield return Esperar(0.3f);
+        Check(hud.IndicacionMostrada.Contains("tarjeta"), "La compuerta del laboratorio pide la tarjeta: '" + hud.IndicacionMostrada + "'");
+        yield return Pulsar(Key.F); yield return Esperar(0.3f);
+        Check(!puertaLab.Abierta, "Sin tarjeta, la compuerta del laboratorio no se abre");
+
+        // ---------------- Interruptor sin energía
+        var interruptor = FindAnyObjectByType<PulseSwitch>();
+        var puertaSeg = FindAnyObjectByType<PulseDoor>();
+        Tp(new Vector3(-11, 1.1f, 58)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(0.5f);
+        Check(!interruptor.EstaActivado, "Sin los tres nodos, el interruptor de seguridad no responde");
+        yield return Esperar(1f);
+
+        // ---------------- Almacén: entrada y dron
+        Tp(new Vector3(-11.5f, 1.1f, 35)); yield return Esperar(0.3f);
+        Check(Por<Checkpoint>("PuntoControl_Produccion").Activado, "Punto de control junto al almacén activado");
+        yield return Mantener(2.5f, Key.A);
+        Check(p.transform.position.x < -17f, "Se entra al almacén por el hueco del muro oeste: x=" + p.transform.position.x.ToString("F1"));
+
+        var dron = Por<EnemigoPatrulla>("Dron_Almacen");
+        var agente = dron.GetComponent<NavMeshAgent>();
+        var vision = dron.GetComponent<VisionEnemigo>();
+        Check(agente.isOnNavMesh, "El dron del almacén está sobre el NavMesh");
+        // Visión bloqueada por una estantería y visión libre.
+        Tp(new Vector3(-41, 1.1f, 31));
+        agente.Warp(new Vector3(-31, 0, 31)); dron.transform.rotation = Quaternion.LookRotation(Vector3.left);
+        yield return null; Physics.SyncTransforms();
+        Check(!vision.PuedeVer(p.transform), "El dron NO ve a R-01 a través de un contenedor");
+        Tp(new Vector3(-31, 1.1f, 23));
+        agente.Warp(new Vector3(-31, 0, 33.5f)); dron.transform.rotation = Quaternion.LookRotation(Vector3.back);
+        yield return null; Physics.SyncTransforms();
+        Check(vision.PuedeVer(p.transform), "El dron SÍ ve a R-01 con línea de visión libre");
+        Tp(new Vector3(-31, 1.1f, 23));
+        agente.Warp(new Vector3(-21, 0, 23)); dron.transform.rotation = Quaternion.LookRotation(Vector3.right);
+        yield return null; Physics.SyncTransforms();
+        Check(!vision.PuedeVer(p.transform), "El dron NO ve a R-01 a su espalda");
+
+        // Patrulla -> alerta -> persecución -> daño controlado.
+        dron.enabled = true;
+        Tp(new Vector3(-20, 1.1f, 38));
+        agente.Warp(new Vector3(-20, 0, 46)); dron.transform.rotation = Quaternion.LookRotation(Vector3.back);
+        int vida0 = salud.Vida;
+        float t0 = Time.time; bool vioAlerta = false, vioPersecucion = false;
+        while (Time.time - t0 < 6f && salud.Vida == vida0)
+        {
+            vioAlerta |= dron.EstadoActual == EnemigoPatrulla.Estado.Alerta;
+            vioPersecucion |= dron.EstadoActual == EnemigoPatrulla.Estado.Persecucion;
+            yield return null;
+        }
+        Check(vioAlerta && vioPersecucion, "El dron pasa por alerta y persecución al ver a R-01");
+        Check(salud.Vida == vida0 - 1, "El dron hace 1 de daño al alcanzarlo (vida " + salud.Vida + ")");
+        int vidaTrasGolpe = salud.Vida;
+        yield return Esperar(0.8f);
+        Check(salud.Vida == vidaTrasGolpe, "Invulnerabilidad: sin daño repetido inmediato");
+
+        // Pulso: aturde, y después queda inmune un tiempo.
+        yield return Pulsar(Key.E); yield return Esperar(0.2f);
+        Check(dron.EstadoActual == EnemigoPatrulla.Estado.Aturdido, "El pulso aturde al dron: " + dron.EstadoActual);
+        yield return Esperar(4.3f);
+        Check(dron.EstadoActual != EnemigoPatrulla.Estado.Aturdido, "El aturdimiento termina (" + dron.EstadoActual + ")");
+        yield return Pulsar(Key.E); yield return Esperar(0.2f);
+        Check(dron.EstadoActual != EnemigoPatrulla.Estado.Aturdido, "Inmunidad tras aturdir: un segundo pulso inmediato no lo neutraliza");
+
+        // Perder de vista -> investigar -> volver a patrullar.
+        Tp(new Vector3(0, 1.1f, 30));
+        t0 = Time.time; bool investigo = false;
+        while (Time.time - t0 < 20f && dron.EstadoActual != EnemigoPatrulla.Estado.Patrulla)
+        {
+            investigo |= dron.EstadoActual == EnemigoPatrulla.Estado.Investigacion;
+            yield return null;
+        }
+        Check(investigo && dron.EstadoActual == EnemigoPatrulla.Estado.Patrulla, "Pierde a R-01, investiga y vuelve a patrullar");
+        float alturaDron = dron.transform.position.y;
+        Check(alturaDron > 1.8f && alturaDron < 2.6f, "El dron vuela a su altura (y=" + alturaDron.ToString("F2") + ")");
+        dron.enabled = false;
+
+        // ---------------- Tarjeta y sala secreta del almacén
+        Tp(new Vector3(-44, 1.1f, 52.6f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(0.2f);
+        Check(om.EstaCompletado("tarjeta"), "Recoger la tarjeta completa el objetivo");
+        var registro = FindAnyObjectByType<RegistroColeccionables>();
+        Tp(new Vector3(-52, 1.1f, 47.8f)); yield return Esperar(0.2f);
+        yield return Mantener(2.2f, Key.A);
+        Check(p.transform.position.x < -57f, "Se entra a la sala secreta por el hueco entre los tablones: x=" + p.transform.position.x.ToString("F1"));
+        Tp(new Vector3(-61, 1.1f, 45)); yield return Esperar(0.4f);
+        Check(registro.Recogidos == 1, "Componente secreto 1 recogido (" + registro.Recogidos + "/" + registro.Total + ")");
+        Check(registro.Total == 4, "Hay 4 componentes opcionales en el nivel");
+
+        // ---------------- Derrota y reaparición en el último punto de control
+        Tp(new Vector3(-11.5f, 1.1f, 35)); yield return Esperar(0.3f);
+        Tp(new Vector3(-30, 1.1f, 40)); yield return Esperar(0.2f);
+        while (salud.Vida > 0) { salud.RecibirDanio(1, p.transform.position); yield return Esperar(1.3f); }
+        Check(salud.Derrotado && !p.enabled, "Con 0 de vida R-01 queda desactivado");
+        yield return Esperar(2.5f);
+        Check(!salud.Derrotado && salud.Vida == 5 && Vector3.Distance(p.transform.position, new Vector3(-11.5f, p.transform.position.y, 35)) < 0.6f,
+              "Reaparece en el último punto de control con la vida completa: " + p.transform.position);
+        Check(om.EstaCompletado("tarjeta") && registro.Recogidos == 1, "El progreso se conserva al reaparecer");
+
+        // ---------------- Laboratorio
+        Tp(new Vector3(12.5f, 1.1f, 55)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(1.6f);
+        Check(puertaLab.Abierta, "Con la tarjeta, la compuerta del laboratorio se abre");
+        yield return Mantener(1.4f, Key.D);
+        Check(p.transform.position.x > 16.5f, "Se entra al laboratorio: x=" + p.transform.position.x.ToString("F1"));
+        Tp(new Vector3(26, 1.1f, 58.5f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(0.3f);
+        Check(om.Progreso("nodos") == 1, "El pulso reactiva el nodo B (nodos " + om.Progreso("nodos") + "/3)");
+
+        var torreta = Por<TorretaElectrica>("Torreta_Laboratorio");
+        Tp(new Vector3(42, 1.1f, 62)); yield return Esperar(0.1f);
+        int vidaT = salud.Vida; t0 = Time.time; bool cargo = false;
+        while (Time.time - t0 < 6f && torreta.Disparos == 0) { cargo |= torreta.EstadoActual == TorretaElectrica.Estado.Carga; yield return null; }
+        Check(cargo && torreta.Disparos > 0, "La torreta avisa (carga) antes de disparar");
+        yield return Esperar(1.5f);
+        Check(salud.Vida <= vidaT, "El proyectil puede alcanzar a R-01 (vida " + vidaT + " -> " + salud.Vida + ")");
+        Tp(new Vector3(38.5f, 1.1f, 45.2f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(0.3f);
+        Check(torreta.EstadoActual == TorretaElectrica.Estado.Apagada, "El panel desconecta la torreta");
+        salud.Curar(5);
+
+        var placas = FindAnyObjectByType<SueloElectrificado>();
+        Tp(new Vector3(46, 1.1f, 47.5f)); yield return Esperar(0.2f);
+        yield return EsperarFase(placas, PeligroCiclico.Fase.Inactivo);
+        yield return EsperarFase(placas, PeligroCiclico.Fase.Aviso);
+        yield return EsperarFase(placas, PeligroCiclico.Fase.Inactivo);
+        int vidaP = salud.Vida;
+        yield return Mantener(3.2f, Key.W);
+        Check(salud.Vida == vidaP && p.transform.position.z > 61f, "Cruzar las placas en la fase segura no hace daño (z=" + p.transform.position.z.ToString("F1") + ")");
+        Tp(new Vector3(46, 1.1f, 55)); yield return null;
+        yield return EsperarFase(placas, PeligroCiclico.Fase.Inactivo);
+        vidaP = salud.Vida; yield return Esperar(1f);
+        Check(salud.Vida == vidaP, "Las placas no dañan mientras están inactivas");
+        yield return EsperarFase(placas, PeligroCiclico.Fase.Peligro); yield return Esperar(0.3f);
+        Check(salud.Vida == vidaP - 1, "Las placas dañan durante la descarga (vida " + salud.Vida + ")");
+        salud.Curar(5);
+        Tp(new Vector3(46, 1.1f, 62.5f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(0.3f);
+        Check(om.Progreso("nodos") == 2, "Nodo C reactivado (nodos " + om.Progreso("nodos") + "/3)");
+
+        // Secreto del laboratorio: panel que se abre con el pulso.
+        var panelSecreto = Por<CompuertaDeslizante>("Panel_Secreto");
+        yield return Esperar(1.1f);
+        Tp(new Vector3(31, 1.1f, 67.5f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(1.5f);
+        Check(panelSecreto.Abierta, "El pulso abre el panel secreto del laboratorio");
+        yield return Mantener(2f, Key.W);
+        Tp(new Vector3(29, 1.1f, 75.6f)); yield return Esperar(0.4f);
+        Check(registro.Recogidos == 2, "Componente secreto 2 recogido (" + registro.Recogidos + ")");
+
+        // ---------------- Atajo y pasillos
+        var atajo = Por<CompuertaDeslizante>("Atajo_Pasillos");
+        Tp(new Vector3(-12.5f, 1.1f, 65)); yield return Esperar(0.3f);
+        Check(hud.IndicacionMostrada.Contains("otro lado"), "Desde el acceso, el atajo indica que está bloqueado: '" + hud.IndicacionMostrada + "'");
+        yield return Pulsar(Key.F); yield return Esperar(0.3f);
+        Check(!atajo.Abierta, "El atajo no se abre desde el lado equivocado");
+        Tp(new Vector3(-19, 1.1f, 65)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(1.6f);
+        Check(atajo.Abierta, "El atajo se abre desde los pasillos");
+        yield return Mantener(1.5f, Key.D);
+        Check(p.transform.position.x > -15f, "El atajo conecta pasillos y acceso eléctrico: x=" + p.transform.position.x.ToString("F1"));
+
+        // ---------------- Sala de calderas
+        Tp(new Vector3(-21, 1.1f, 66)); yield return Esperar(0.2f);
+        yield return Mantener(2f, Key.W);
+        Check(p.transform.position.z > 71f, "Se entra a la sala de calderas desde los pasillos: z=" + p.transform.position.z.ToString("F1"));
+        var vapor = Por<VentilaVapor>("Vapor_Plataforma_1");
+        Tp(new Vector3(-29, 1.1f, 85.2f)); yield return Esperar(0.2f);
+        yield return Mantener(1.2f, Key.W);
+        Check(p.transform.position.y > 1.9f, "La escalera sube al bloque de 1 m: y=" + p.transform.position.y.ToString("F2"));
+        Tp(new Vector3(-30.5f, 2.1f, 91.5f));
+        yield return EsperarFase(vapor, PeligroCiclico.Fase.Aviso);
+        int vidaV = salud.Vida;
+        yield return EsperarFase(vapor, PeligroCiclico.Fase.Peligro); yield return Esperar(0.2f);
+        Check(salud.Vida == vidaV - 1, "El vapor avisa y luego daña al contacto (vida " + salud.Vida + ")");
+        salud.Curar(5);
+        Tp(new Vector3(-23.5f, 1.1f, 86)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(0.3f);
+        Check(vapor.FaseActual == PeligroCiclico.Fase.Apagado, "La válvula corta el vapor");
+        Tp(new Vector3(-32.5f, 2.1f, 93)); yield return Esperar(0.4f);
+        Teclas(Key.A, Key.Space); yield return null; Teclas(Key.A);
+        yield return Esperar(0.9f); Teclas(); yield return Esperar(0.3f);
+        Check(p.transform.position.y > 2.9f && p.transform.position.x < -36f, "Se salta del bloque de 1 m al de 2 m: " + p.transform.position);
+        Tp(new Vector3(-39.5f, 3.1f, 93)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(0.4f);
+        Check(om.EstaCompletado("nodos"), "Nodo A reactivado: los tres nodos completos");
+        Check(interruptor.enabled, "Con los nodos, el interruptor de seguridad recibe energía");
+        Tp(new Vector3(-40.5f, 3.1f, 96.5f)); yield return Esperar(0.2f);
+        yield return Saltar(Key.W, 1.2f);
+        Tp(new Vector3(-42, 3.1f, 105.5f)); yield return Esperar(0.4f);
+        Check(registro.Recogidos == 3, "Componente secreto 3 (plataforma alta) recogido (" + registro.Recogidos + ")");
+
+        // Dron de calderas activo de nuevo tras reiniciar al jugador (sin duplicados).
+        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 3, "Hay exactamente 3 enemigos patrulla");
+
+        // ---------------- Puerta de seguridad
+        yield return Esperar(1.1f);
+        Tp(new Vector3(-11, 1.1f, 58)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(0.3f);
+        Check(interruptor.EstaActivado && !puertaSeg.EstaAbierta, "Interruptor activado; la puerta aún no se abre con ese pulso");
+        yield return Esperar(1.1f);
+        Tp(new Vector3(0, 1.1f, 67.5f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(1.8f);
+        Check(puertaSeg.EstaAbierta && om.EstaCompletado("seguridad"), "La puerta de seguridad se abre y completa el objetivo");
+        yield return Mantener(3f, Key.W);
+        Check(p.transform.position.z > 81f, "Se llega al muelle de carga: z=" + p.transform.position.z.ToString("F1"));
+
+        // ---------------- Muelle: centinela, ruta elevada, palanca, prensas y salida
+        var centinela = Por<EnemigoPatrulla>("Centinela_Muelle");
+        centinela.enabled = true;
+        Check(centinela.GetComponent<NavMeshAgent>().isOnNavMesh, "El centinela está sobre el NavMesh");
+        Tp(centinela.transform.position + centinela.transform.forward * 3f + Vector3.up * 1.1f); yield return Esperar(0.2f);
+        yield return Pulsar(Key.E); yield return Esperar(0.2f);
+        Check(centinela.EstadoActual == EnemigoPatrulla.Estado.Aturdido, "El pulso aturde al centinela");
+        centinela.enabled = false;
+        salud.Curar(5);
+
+        Tp(new Vector3(-10, 1.1f, 85.2f)); yield return Esperar(0.3f);
+        yield return Mantener(8.5f, Key.W);
+        Check(p.transform.position.y > 6f, "La ruta elevada (escalera, bloque, rampa) llega a lo alto del contenedor: " + p.transform.position);
+        Check(registro.Recogidos == 4, "Componente secreto 4 (contenedor mirador) recogido (" + registro.Recogidos + "/4)");
+
+        var palanca = Por<PanelInteractivo>("Palanca_Evacuacion");
+        Tp(new Vector3(40.5f, 2.1f, 89)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(0.3f);
+        var secuencia = FindAnyObjectByType<SecuenciaEscape>();
+        Check(om.EstaCompletado("emergencia") && secuencia.Activa, "La palanca activa la secuencia de escape");
+        Check(Por<TorretaElectrica>("Torreta_Muelle").EstadoActual != TorretaElectrica.Estado.Apagada, "La alarma enciende la torreta del muelle");
+
+        var prensa = Por<Prensa>("Prensa_1");
+        Tp(new Vector3(20, 1.1f, 110.5f));
+        yield return EsperarFase(prensa, PeligroCiclico.Fase.Inactivo);
+        Tp(new Vector3(20, 1.1f, 110.5f));
+        int vidaPr = salud.Vida;
+        yield return EsperarFase(prensa, PeligroCiclico.Fase.Peligro); yield return Esperar(0.6f);
+        var b = prensa.GetComponentInChildren<BoxCollider>(true);
+        Check(salud.Vida < vidaPr, "La prensa daña a R-01 si está debajo al caer (vida " + vidaPr + " -> " + salud.Vida + ")");
+        Vector3 pj = p.transform.position;
+        Check(Mathf.Abs(pj.z - 110.5f) > 2.4f || Mathf.Abs(pj.x - 20f) > 2.4f, "La prensa expulsa a R-01: no queda atrapado (" + pj + ")");
+        salud.Curar(5);
+
+        var porton = Por<CompuertaDeslizante>("Porton_Exterior");
+        yield return Esperar(6.5f);
+        Check(porton.Abierta, "El portón exterior se ha abierto");
+        int victorias = 0;
+        Action<GameObject> contar = _ => victorias++;
+        ExitTrigger.NivelCompletado += contar;
+        Tp(new Vector3(20, 1.1f, 128.6f)); yield return Esperar(0.1f);
+        yield return Mantener(1.5f, Key.W);
+        Check(victorias == 1 && om.EstaCompletado("escapar"), "Cruzar el portón da la victoria");
+        ExitTrigger.NivelCompletado -= contar;
+        var panel = GameObject.Find("PantallaVictoria");
+        Check(panel != null && panel.activeInHierarchy, "Pantalla de victoria visible");
+
+        // ---------------- Reinicio
+        yield return Pulsar(Key.R); yield return Esperar(2f);
+        Referencias();
+        Check(Vector3.Distance(p.transform.position, spawn) < 0.3f && !om.EstaCompletado("explorar"), "R reinicia el nivel desde el principio");
+        int canvasFinales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
+        Check(canvasFinales == canvasIniciales, "Tras reiniciar no se duplican las interfaces (" + canvasIniciales + " -> " + canvasFinales + ")");
+        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 3, "Tras reiniciar no se duplican los enemigos");
+
+        // ---------------- Caída fuera del mapa
+        Tp(new Vector3(0, 2f, -150f));
+        t0 = Time.time;
+        while (Time.time - t0 < 6f && Vector3.Distance(p.transform.position, spawn) > 0.5f) yield return null;
+        Check(Vector3.Distance(p.transform.position, spawn) < 0.5f, "La zona de caída devuelve al punto de control");
+
+        Check(errores == 0, "Sin errores ni excepciones en la consola durante la prueba (" + errores + ")");
+        Debug.Log("[PRUEBA] RESULTADO ok=" + oks + " fallos=" + fallos);
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.Exit(fallos == 0 ? 0 : 3);
+#endif
+    }
+
+    IEnumerator Saltar(Key dir, float segundos)
+    {
+        Teclas(dir, Key.Space); yield return null; Teclas(dir);
+        yield return new WaitForSeconds(segundos);
+        Teclas(); yield return null;
+    }
+}

@@ -109,6 +109,15 @@ public class PlayerController : MonoBehaviour
     }
 
     /// <summary>
+    /// Cambia el punto al que vuelve R-01 (lo usan los puntos de control).
+    /// </summary>
+    public void EstablecerPuntoDeAparicion(Vector3 posicion, Quaternion rotacion)
+    {
+        posicionAparicion = posicion;
+        rotacionAparicion = rotacion;
+    }
+
+    /// <summary>
     /// Gira a R-01 sobre el eje vertical para que mire hacia la dirección de movimiento.
     /// Si no hay entrada, conserva la orientación actual.
     /// </summary>

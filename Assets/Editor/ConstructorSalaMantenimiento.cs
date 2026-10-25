@@ -31,12 +31,12 @@ public static class ConstructorSalaMantenimiento
     // Medidas del recinto.
     const float XMin = -15f, XMax = 15f;
     const float ZMant = 0f, ZProd = 20f, ZElec = 50f, ZSal = 70f, ZFin = 80f;
-    const float AltoMuro = 7.5f;          // Factory_Old_Wall mide 10 x 7.5 x 1
+    internal const float AltoMuro = 7.5f;          // Factory_Old_Wall mide 10 x 7.5 x 1
     // La PulseDoor llena el hueco de 7 m del marco. Su aspecto es Hangar_Rounded_Facewall_Door_2
     // (10.3 x 8.47 m) a escala uniforme 7 / 10.3, que da una altura de 5.76 m.
-    const float AnchoHueco = 7f;
-    const float EscalaPorton = AnchoHueco / 10.3f;
-    const float AltoPuerta = 8.47f * EscalaPorton;
+    internal const float AnchoHueco = 7f;
+    internal const float EscalaPorton = AnchoHueco / 10.3f;
+    internal const float AltoPuerta = 8.47f * EscalaPorton;
 
     static readonly List<string> informe = new List<string>();
 
@@ -51,13 +51,40 @@ public static class ConstructorSalaMantenimiento
         Construir();
     }
 
+    /// <summary>
+    /// Opciones para reutilizar la base del nivel desde otros constructores (el nivel ampliado).
+    /// Por defecto se construye exactamente la Sala de Mantenimiento original.
+    /// </summary>
+    public class OpcionesBase
+    {
+        /// <summary>Centros (z) de los módulos de los muros laterales que se sustituyen por un marco de puerta.</summary>
+        public HashSet<float> huecosOeste = new HashSet<float>();
+        public HashSet<float> huecosEste = new HashSet<float>();
+        public bool construirExterior = true;
+    }
+
     /// <summary>Punto de entrada (también para -executeMethod en modo batch).</summary>
     public static void Construir()
     {
+        Scene escena = ConstruirBase(EscenaNivel, new OpcionesBase());
+        EditorSceneManager.MarkSceneDirty(escena);
+        EditorSceneManager.SaveScene(escena);
+        AnadirABuildSettings(EscenaNivel);
+        informe.Add("Escena guardada: " + EscenaNivel);
+        Debug.Log("[Constructor] " + string.Join("\n", informe));
+    }
+
+    /// <summary>
+    /// Crea una copia de SampleScene en "destino" y construye en ella las cuatro zonas originales.
+    /// Devuelve la escena abierta sin guardar los últimos cambios.
+    /// </summary>
+    internal static Scene ConstruirBase(string destino, OpcionesBase opciones)
+    {
         informe.Clear();
+        opcionesActuales = opciones;
         Scene escena = EditorSceneManager.OpenScene(EscenaOrigen, OpenSceneMode.Single);
-        if (!EditorSceneManager.SaveScene(escena, EscenaNivel, false))
-            throw new System.Exception("No se pudo guardar " + EscenaNivel);
+        if (!EditorSceneManager.SaveScene(escena, destino, false))
+            throw new System.Exception("No se pudo guardar " + destino);
         escena = SceneManager.GetActiveScene();
 
         // ---------- 1. Quitar la geometría del prototipo (solo en la copia) ----------
@@ -86,17 +113,14 @@ public static class ConstructorSalaMantenimiento
         ConstruirProduccion(prod);
         ConstruirAccesoElectrico(elec);
         ConstruirSalida(sal);
-        ConstruirExterior(ext);
+        if (opciones.construirExterior) ConstruirExterior(ext);
         ConstruirIluminacion(luces);
         ColocarMecanicas(escena);
-
-        EditorSceneManager.MarkSceneDirty(escena);
-        EditorSceneManager.SaveScene(escena);
-        AnadirABuildSettings();
-
-        informe.Add("Escena guardada: " + EscenaNivel);
-        Debug.Log("[Constructor] " + string.Join("\n", informe));
+        return escena;
     }
+
+    static OpcionesBase opcionesActuales = new OpcionesBase();
+    internal static List<string> Informe => informe;
 
     // =====================================================================
     // Zonas
@@ -127,8 +151,11 @@ public static class ConstructorSalaMantenimiento
             float zc = ZMant + 5 + 10 * i;
             bool ventanas = zc > ZProd && zc < ZElec;
             string ruta = Old(ventanas ? "Factory_Old_Wall_Windowed" : "Factory_Old_Wall");
-            Colocar(ruta, perimetro, 90, new Vector3(XMax, 0, zc), new Vector3(0, 0, 0.5f));
-            Colocar(ruta, perimetro, -90, new Vector3(XMin, 0, zc), new Vector3(1, 0, 0.5f));
+            // Un hueco sustituye el módulo por un marco de puerta (hueco libre de 7 x 12.5 m).
+            Colocar(opcionesActuales.huecosEste.Contains(zc) ? Old("Factory_Old_Door_Frame") : ruta, perimetro, 90, new Vector3(XMax, 0, zc), new Vector3(0, 0, 0.5f),
+                    opcionesActuales.huecosEste.Contains(zc) ? "Hueco_Este_z" + zc : null);
+            Colocar(opcionesActuales.huecosOeste.Contains(zc) ? Old("Factory_Old_Door_Frame") : ruta, perimetro, -90, new Vector3(XMin, 0, zc), new Vector3(1, 0, 0.5f),
+                    opcionesActuales.huecosOeste.Contains(zc) ? "Hueco_Oeste_z" + zc : null);
         }
 
         // Columnas en las esquinas exteriores y pilastras interiores en las juntas de los muros laterales.
@@ -344,15 +371,15 @@ public static class ConstructorSalaMantenimiento
     // Utilidades
     // =====================================================================
 
-    static string Old(string n) => "Industrial_Zone_Factory_Old_Set/" + n;
-    static string Prop(string n) => "Industrial_Zone_Props/" + n;
+    internal static string Old(string n) => "Industrial_Zone_Factory_Old_Set/" + n;
+    internal static string Prop(string n) => "Industrial_Zone_Props/" + n;
 
     /// <summary>
     /// Instancia el prefab (manteniendo el enlace), lo gira en Y y lo traslada para que el punto
     /// de sus bounds indicado por "ancla" (0 = mínimo, 0.5 = centro, 1 = máximo en cada eje)
     /// coincida con "objetivo".
     /// </summary>
-    static GameObject Colocar(string ruta, Transform padre, float rotY, Vector3 objetivo, Vector3 ancla, string nombre = null, float escala = 1f)
+    internal static GameObject Colocar(string ruta, Transform padre, float rotY, Vector3 objetivo, Vector3 ancla, string nombre = null, float escala = 1f)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(P + ruta + ".prefab");
         if (prefab == null) throw new System.Exception("Prefab no encontrado: " + P + ruta);
@@ -366,7 +393,7 @@ public static class ConstructorSalaMantenimiento
         return go;
     }
 
-    static Bounds Medir(GameObject go)
+    internal static Bounds Medir(GameObject go)
     {
         Bounds b = new Bounds(go.transform.position, Vector3.zero);
         bool hay = false;
@@ -377,7 +404,7 @@ public static class ConstructorSalaMantenimiento
         return b;
     }
 
-    static void Luz(Transform padre, string nombre, Vector3 pos, Color color, float intensidad, float alcance)
+    internal static Light Luz(Transform padre, string nombre, Vector3 pos, Color color, float intensidad, float alcance)
     {
         var go = new GameObject(nombre);
         go.transform.SetParent(padre, false);
@@ -388,22 +415,23 @@ public static class ConstructorSalaMantenimiento
         l.intensity = intensidad;
         l.range = alcance;
         l.shadows = LightShadows.None;
+        return l;
     }
 
-    static Transform Grupo(Transform padre, string nombre)
+    internal static Transform Grupo(Transform padre, string nombre)
     {
         var t = new GameObject(nombre).transform;
         if (padre != null) t.SetParent(padre, false);
         return t;
     }
 
-    static GameObject Raiz(Scene escena, string nombre)
+    internal static GameObject Raiz(Scene escena, string nombre)
     {
         foreach (var go in escena.GetRootGameObjects()) if (go.name == nombre) return go;
         return null;
     }
 
-    static GameObject Mover(Scene escena, string nombre, Vector3 pos, Quaternion rot)
+    internal static GameObject Mover(Scene escena, string nombre, Vector3 pos, Quaternion rot)
     {
         GameObject go = Raiz(escena, nombre);
         if (go == null) { informe.Add("AVISO: no se encontró '" + nombre + "' en la escena."); return null; }
@@ -411,12 +439,12 @@ public static class ConstructorSalaMantenimiento
         return go;
     }
 
-    static void AnadirABuildSettings()
+    internal static void AnadirABuildSettings(string ruta)
     {
         var lista = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-        lista.RemoveAll(s => s.path == EscenaNivel);
-        lista.Insert(0, new EditorBuildSettingsScene(EscenaNivel, true));
+        lista.RemoveAll(s => s.path == ruta);
+        lista.Insert(0, new EditorBuildSettingsScene(ruta, true));
         EditorBuildSettings.scenes = lista.ToArray();
-        informe.Add("Build Settings: " + EscenaNivel + " añadida como escena 0 (SampleScene se conserva).");
+        informe.Add("Build Settings: " + ruta + " añadida como escena 0 (SampleScene se conserva).");
     }
 }
