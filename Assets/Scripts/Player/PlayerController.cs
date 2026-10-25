@@ -19,6 +19,13 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Grados por segundo con los que R-01 gira para mirar hacia donde camina.")]
     [SerializeField] private float velocidadGiro = 720f;
 
+    [Header("Sprint (Shift)")]
+    [Tooltip("Velocidad mientras R-01 rueda cerrado en bola.")]
+    [SerializeField] private float velocidadSprint = 8f;
+
+    [Tooltip("Segundos que tarda en alcanzar la velocidad de sprint (lo que tarda en cerrarse en bola).")]
+    [SerializeField] private float tiempoAceleracionSprint = 0.4f;
+
     [Header("Salto y gravedad")]
     [Tooltip("Velocidad vertical inicial al saltar. Con gravedad -20 y fuerza 7 el salto alcanza aprox. 1.2 m.")]
     [SerializeField] private float fuerzaSalto = 7f;
@@ -32,6 +39,20 @@ public class PlayerController : MonoBehaviour
     private CharacterController controlador;
     private Transform camaraTransform;
     private float velocidadVertical;
+    private float velocidadActual;
+
+    /// <summary>True mientras R-01 se mueve (lo usa la animación).</summary>
+    public bool Moviendose { get; private set; }
+
+    /// <summary>True mientras se mantiene Shift y R-01 se mueve: rueda en forma de bola.</summary>
+    public bool Corriendo { get; private set; }
+
+    /// <summary>
+    /// Si es false, R-01 mantiene la velocidad normal aunque se pulse Shift. AnimacionRobot lo pone a true
+    /// solo cuando el modelo ya se ha cerrado en bola, para que la aceleración coincida con la animación.
+    /// Sin animación (true por defecto) el sprint funciona igual.
+    /// </summary>
+    public bool SprintPermitido { get; set; } = true;
 
     // Punto de aparición: la posición y rotación con las que R-01 empieza el nivel.
     private Vector3 posicionAparicion;
@@ -60,11 +81,19 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
-        LeerEntrada(out float horizontal, out float vertical, out bool saltoPresionado);
+        LeerEntrada(out float horizontal, out float vertical, out bool saltoPresionado, out bool sprint);
 
         // --- Movimiento horizontal ---
         Vector3 direccion = CalcularDireccion(horizontal, vertical);
-        Vector3 movimientoHorizontal = direccion * velocidad;
+        Moviendose = direccion.sqrMagnitude > 0.01f;
+        Corriendo = sprint && Moviendose;
+
+        // La velocidad sube de forma gradual hasta la de sprint, al ritmo de la animación de cerrarse en bola.
+        float objetivo = Corriendo && SprintPermitido ? velocidadSprint : velocidad;
+        float paso = Mathf.Abs(velocidadSprint - velocidad) / Mathf.Max(0.01f, tiempoAceleracionSprint) * Time.deltaTime;
+        velocidadActual = Mathf.MoveTowards(velocidadActual < velocidad ? velocidad : velocidadActual, objetivo, paso);
+
+        Vector3 movimientoHorizontal = direccion * velocidadActual;
         GirarHacia(direccion);
 
         // --- Movimiento vertical (gravedad y salto) ---
@@ -156,13 +185,14 @@ public class PlayerController : MonoBehaviour
     }
 
     /// <summary>
-    /// Lee W, A, S, D y la barra espaciadora según el sistema de entrada activo del proyecto.
+    /// Lee W, A, S, D, la barra espaciadora y Shift (sprint) según el sistema de entrada activo del proyecto.
     /// </summary>
-    private void LeerEntrada(out float horizontal, out float vertical, out bool saltoPresionado)
+    private void LeerEntrada(out float horizontal, out float vertical, out bool saltoPresionado, out bool sprint)
     {
         horizontal = 0f;
         vertical = 0f;
         saltoPresionado = false;
+        sprint = false;
 
 #if ENABLE_INPUT_SYSTEM
         // Input System nuevo.
@@ -174,6 +204,7 @@ public class PlayerController : MonoBehaviour
         if (teclado.wKey.isPressed) vertical += 1f;
         if (teclado.sKey.isPressed) vertical -= 1f;
         saltoPresionado = teclado.spaceKey.wasPressedThisFrame;
+        sprint = teclado.leftShiftKey.isPressed || teclado.rightShiftKey.isPressed;
 #elif ENABLE_LEGACY_INPUT_MANAGER
         // Input Manager clásico.
         if (Input.GetKey(KeyCode.D)) horizontal += 1f;
@@ -181,6 +212,7 @@ public class PlayerController : MonoBehaviour
         if (Input.GetKey(KeyCode.W)) vertical += 1f;
         if (Input.GetKey(KeyCode.S)) vertical -= 1f;
         saltoPresionado = Input.GetKeyDown(KeyCode.Space);
+        sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
 #endif
     }
 }

@@ -11,6 +11,8 @@ public class ActivadorPorObjetivo : MonoBehaviour
     [SerializeField] private string objetivo = "nodos";
     [SerializeField] private List<Behaviour> habilitar = new List<Behaviour>();
     [SerializeField] private List<MonoBehaviour> activar = new List<MonoBehaviour>();
+    [Tooltip("IActivables que se desactivan (por ejemplo, un peligro que deja de funcionar).")]
+    [SerializeField] private List<MonoBehaviour> desactivar = new List<MonoBehaviour>();
     [SerializeField] private Light indicador;
     [SerializeField] private string mensaje = "";
 
@@ -39,6 +41,7 @@ public class ActivadorPorObjetivo : MonoBehaviour
     {
         foreach (var b in habilitar) if (b != null) b.enabled = true;
         foreach (var m in activar) if (m is IActivable a) a.Activar();
+        foreach (var m in desactivar) if (m is IActivable d) d.Desactivar();
         if (indicador != null) indicador.color = new Color(0.3f, 0.9f, 1f);
         var hud = FindAnyObjectByType<GameplayHUD>();
         if (hud != null && !string.IsNullOrEmpty(mensaje)) hud.MostrarMensaje(mensaje, 3f);

@@ -102,6 +102,38 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         yield return Mantener(3.6f, Key.W);
         Check(om.EstaCompletado("explorar"), "Entrar en producción completa 'explorar' (z=" + p.transform.position.z.ToString("F1") + ")");
 
+        // ---------------- Sprint con Shift y animación de bola
+        var animator = p.GetComponentInChildren<Animator>();
+        var animRobot = p.GetComponent<AnimacionRobot>();
+        Check(animRobot != null && animator != null, "El jugador tiene AnimacionRobot y Animator");
+        var demo = p.GetComponentInChildren<RobotFreeAnim>(true);
+        Check(demo == null || !demo.enabled, "El script de demostración RobotFreeAnim está desactivado");
+        // Pasillo despejado: el lado este del almacén (x -19.5, de z 22 a z 58).
+        Tp(new Vector3(-19.5f, 1.1f, 22)); yield return Esperar(0.5f);
+        Teclas(Key.W); yield return Esperar(0.6f); // primero andando, como en el juego
+        Vector3 a0 = p.transform.position;
+        Teclas(Key.W, Key.LeftShift);
+        float t0s = Time.time, tBola = -1f, vAntesBola = 0f;
+        Vector3 prev = p.transform.position;
+        while (Time.time - t0s < 3f)
+        {
+            yield return null;
+            float v = (p.transform.position - prev).magnitude / Mathf.Max(Time.deltaTime, 0.0001f);
+            prev = p.transform.position;
+            if (tBola < 0f && animRobot.EnBola) tBola = Time.time - t0s;
+            if (tBola < 0f) vAntesBola = Mathf.Max(vAntesBola, v);
+        }
+        Vector3 ultimo = p.transform.position;
+        yield return Esperar(0.5f);
+        float vFinal = (p.transform.position - ultimo).magnitude / 0.5f;
+        Debug.Log("[PRUEBA] Sprint: el modelo se cierra en bola a los " + tBola.ToString("F2") + " s; velocidad antes " + vAntesBola.ToString("F1") + ", rodando " + vFinal.ToString("F1"));
+        Check(tBola > 0f, "Con Shift el modelo llega a la animación de bola (" + tBola.ToString("F2") + " s)");
+        Check(vAntesBola < 5.6f, "No acelera antes de cerrarse en bola (máx " + vAntesBola.ToString("F1") + " m/s)");
+        Check(vFinal > 7.3f, "Rodando alcanza la velocidad de sprint (" + vFinal.ToString("F1") + " m/s)");
+        Teclas(); yield return Esperar(0.6f);
+        Check(!animator.GetBool("Roll_Anim") && !animRobot.EnBola, "Al soltar Shift deja de rodar");
+        Check(Vector3.Distance(animator.transform.position, p.transform.position + Vector3.down) < 0.3f, "El modelo sigue pegado al jugador (sin deriva por root motion)");
+
         // ---------------- Puerta del laboratorio sin tarjeta
         var puertaLab = Por<CompuertaDeslizante>("Compuerta_Laboratorio");
         Tp(new Vector3(12.5f, 1.1f, 55)); yield return Esperar(0.3f);
@@ -190,7 +222,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(p.transform.position.x < -57f, "Se entra a la sala secreta por el hueco entre los tablones: x=" + p.transform.position.x.ToString("F1"));
         Tp(new Vector3(-61, 1.1f, 45)); yield return Esperar(0.4f);
         Check(registro.Recogidos == 1, "Componente secreto 1 recogido (" + registro.Recogidos + "/" + registro.Total + ")");
-        Check(registro.Total == 4, "Hay 4 componentes opcionales en el nivel");
+        Check(registro.Total == 9, "Hay 9 componentes opcionales en el nivel (" + registro.Total + ")");
 
         // ---------------- Derrota y reaparición en el último punto de control
         Tp(new Vector3(-11.5f, 1.1f, 35)); yield return Esperar(0.3f);
@@ -296,7 +328,9 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(registro.Recogidos == 3, "Componente secreto 3 (plataforma alta) recogido (" + registro.Recogidos + ")");
 
         // Dron de calderas activo de nuevo tras reiniciar al jugador (sin duplicados).
-        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 3, "Hay exactamente 3 enemigos patrulla");
+        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 6, "Hay exactamente 6 enemigos patrulla (3 drones y 3 centinelas)");
+
+        yield return ZonasNuevas(registro);
 
         // ---------------- Puerta de seguridad
         yield return Esperar(1.1f);
@@ -309,6 +343,15 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(puertaSeg.EstaAbierta && om.EstaCompletado("seguridad"), "La puerta de seguridad se abre y completa el objetivo");
         yield return Mantener(3f, Key.W);
         Check(p.transform.position.z > 81f, "Se llega al muelle de carga: z=" + p.transform.position.z.ToString("F1"));
+
+        var accesoSeg = Por<CompuertaDeslizante>("Compuerta_Seguridad_Muelle");
+        Tp(new Vector3(-18.5f, 1.1f, 125)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(1.6f);
+        Check(accesoSeg.Abierta, "Tras la puerta de seguridad, el acceso del centro de seguridad al muelle se abre");
+        var atajoFund = Por<CompuertaDeslizante>("Atajo_Fundicion");
+        Tp(new Vector3(42.5f, 1.1f, 96.5f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(1.6f);
+        Check(atajoFund.Abierta, "Desde el muelle se abre el atajo a la fundición");
 
         // ---------------- Muelle: centinela, ruta elevada, palanca, prensas y salida
         var centinela = Por<EnemigoPatrulla>("Centinela_Muelle");
@@ -323,14 +366,14 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Tp(new Vector3(-10, 1.1f, 85.2f)); yield return Esperar(0.3f);
         yield return Mantener(8.5f, Key.W);
         Check(p.transform.position.y > 6f, "La ruta elevada (escalera, bloque, rampa) llega a lo alto del contenedor: " + p.transform.position);
-        Check(registro.Recogidos == 4, "Componente secreto 4 (contenedor mirador) recogido (" + registro.Recogidos + "/4)");
+        Check(registro.Recogidos == 8, "Componente del contenedor mirador recogido (" + registro.Recogidos + "/" + registro.Total + ")");
 
         var palanca = Por<PanelInteractivo>("Palanca_Evacuacion");
         Tp(new Vector3(40.5f, 2.1f, 89)); yield return Esperar(0.3f);
         yield return Pulsar(Key.F); yield return Esperar(0.3f);
         var secuencia = FindAnyObjectByType<SecuenciaEscape>();
         Check(om.EstaCompletado("emergencia") && secuencia.Activa, "La palanca activa la secuencia de escape");
-        Check(Por<TorretaElectrica>("Torreta_Muelle").EstadoActual != TorretaElectrica.Estado.Apagada, "La alarma enciende la torreta del muelle");
+        Check(Por<TorretaElectrica>("Torreta_Muelle").EstadoActual == TorretaElectrica.Estado.Apagada, "Desconectada desde el centro de seguridad, la alarma ya no enciende la torreta del muelle");
 
         var prensa = Por<Prensa>("Prensa_1");
         Tp(new Vector3(20, 1.1f, 110.5f));
@@ -352,7 +395,13 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         ExitTrigger.NivelCompletado += contar;
         Tp(new Vector3(20, 1.1f, 128.6f)); yield return Esperar(0.1f);
         yield return Mantener(1.5f, Key.W);
-        Check(victorias == 1 && om.EstaCompletado("escapar"), "Cruzar el portón da la victoria");
+        Check(p.transform.position.z > 131.5f && victorias == 0, "El portón del muelle lleva al sector exterior (aún sin victoria): z=" + p.transform.position.z.ToString("F1"));
+        Check(Por<Checkpoint>("PuntoControl_Exterior").Activado, "Punto de control del sector exterior activado");
+        Check(Camino(new Vector3(20, 0, 134), new Vector3(40, 0, 188.5f)), "Hay camino transitable del portón a la salida norte");
+        Check(Por<EnemigoPatrulla>("Centinela_Exterior").GetComponent<NavMeshAgent>().isOnNavMesh, "El centinela exterior está sobre el NavMesh");
+        Tp(new Vector3(40, 1.1f, 188.2f)); yield return Esperar(0.1f);
+        yield return Mantener(1.5f, Key.W);
+        Check(victorias == 1 && om.EstaCompletado("escapar"), "Cruzar la salida norte da la victoria");
         ExitTrigger.NivelCompletado -= contar;
         var panel = GameObject.Find("PantallaVictoria");
         Check(panel != null && panel.activeInHierarchy, "Pantalla de victoria visible");
@@ -363,7 +412,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(Vector3.Distance(p.transform.position, spawn) < 0.3f && !om.EstaCompletado("explorar"), "R reinicia el nivel desde el principio");
         int canvasFinales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
         Check(canvasFinales == canvasIniciales, "Tras reiniciar no se duplican las interfaces (" + canvasIniciales + " -> " + canvasFinales + ")");
-        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 3, "Tras reiniciar no se duplican los enemigos");
+        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 6, "Tras reiniciar no se duplican los enemigos");
 
         // ---------------- Caída fuera del mapa
         Tp(new Vector3(0, 2f, -150f));
@@ -376,6 +425,144 @@ public class PruebaFabricaAmpliada : MonoBehaviour
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.Exit(fallos == 0 ? 0 : 3);
 #endif
+    }
+
+    bool Camino(Vector3 a, Vector3 b)
+    {
+        var c = new NavMeshPath();
+        return NavMesh.CalculatePath(a, b, NavMesh.AllAreas, c) && c.status == NavMeshPathStatus.PathComplete;
+    }
+
+    IEnumerator ZonasNuevas(RegistroColeccionables registro)
+    {
+        // ---------------- Enemigos: diseño visual separado de la lógica
+        var enemigos = FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None);
+        int drones = 0, centinelas = 0, enNav = 0;
+        foreach (var e in enemigos)
+        {
+            if (e.GetComponent<VisualDron>() != null) drones++;
+            if (e.GetComponent<VisualCentinela>() != null) centinelas++;
+            if (e.GetComponent<NavMeshAgent>().isOnNavMesh) enNav++;
+        }
+        Check(drones == 3 && centinelas == 3, "Drones y centinelas tienen su diseño visual (" + drones + " drones, " + centinelas + " centinelas)");
+        Check(enNav == enemigos.Length, "Todos los enemigos están sobre el NavMesh (" + enNav + "/" + enemigos.Length + ")");
+        var torretas = FindObjectsByType<TorretaElectrica>(FindObjectsSortMode.None);
+        int visTor = 0; foreach (var t in torretas) if (t.GetComponent<VisualTorreta>() != null) visTor++;
+        Check(torretas.Length == 4 && visTor == 4, "Hay 4 torretas con diseño visual (" + visTor + "/" + torretas.Length + ")");
+        int colVisual = 0;
+        foreach (var e in enemigos) foreach (var c in e.transform.Find("Visual").GetComponentsInChildren<Collider>()) if (c.enabled) colVisual++;
+        Check(colVisual == 0, "La geometría visual de los enemigos no tiene colliders (" + colVisual + ")");
+
+        // ---------------- Conexiones entre zonas (huecos abiertos, sin puertas)
+        Check(Camino(new Vector3(-31, 0, 30), new Vector3(-36, 0, -24)), "Almacén -> almacén automatizado conectados");
+        Check(Camino(new Vector3(46, 0, 45), new Vector3(64, 0, 40)), "Laboratorio -> planta de generadores conectados");
+        Check(Camino(new Vector3(66, 0, 76), new Vector3(75, 0, 90)), "Planta de generadores -> fundición conectadas");
+        Check(Camino(new Vector3(-31, 0, 100), new Vector3(-31, 0, 125)), "Calderas -> centro de seguridad conectados");
+
+        // ---------------- Puntos de control fuera de la geometría
+        int dentro = 0;
+        foreach (var cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None))
+        {
+            Vector3 b = cp.transform.position;
+            foreach (var c in Physics.OverlapCapsule(b + Vector3.up * 0.6f, b + Vector3.up * 1.6f, 0.5f, ~0, QueryTriggerInteraction.Ignore))
+                if (c.GetComponentInParent<PlayerController>() == null) { dentro++; Debug.Log("[PRUEBA] Checkpoint " + cp.name + " toca " + c.name); }
+        }
+        Check(dentro == 0, "Ningún punto de control deja a R-01 dentro de geometría (" + dentro + ")");
+
+        // ---------------- Almacén automatizado: atajo de un solo sentido al taller y plataformas
+        var atajoTaller = Por<CompuertaDeslizante>("Atajo_Taller");
+        Tp(new Vector3(-12.5f, 1.1f, 5)); yield return Esperar(0.3f);
+        Check(hud.IndicacionMostrada.Contains("otro lado"), "Desde el taller, el atajo indica que está bloqueado: '" + hud.IndicacionMostrada + "'");
+        yield return Pulsar(Key.F); yield return Esperar(0.3f);
+        Check(!atajoTaller.Abierta, "El atajo del taller no se abre desde el taller");
+        Tp(new Vector3(-19, 1.1f, 5)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(1.6f);
+        Check(atajoTaller.Abierta, "El atajo se abre desde el almacén automatizado");
+        yield return Mantener(1.5f, Key.D);
+        Check(p.transform.position.x > -15f, "El atajo conecta con el taller: x=" + p.transform.position.x.ToString("F1"));
+        int antes = registro.Recogidos;
+        Tp(new Vector3(-25, 1.1f, 1.5f)); yield return Esperar(0.2f);
+        yield return Mantener(1.2f, Key.W);
+        Check(p.transform.position.y > 1.9f, "La escalera sube a la plataforma de carga de 1 m: y=" + p.transform.position.y.ToString("F2"));
+        Tp(new Vector3(-29f, 2.1f, 12.5f)); yield return Esperar(0.3f);
+        Teclas(Key.A, Key.Space); yield return null; Teclas(Key.A);
+        yield return Esperar(0.9f); Teclas(); yield return Esperar(0.4f);
+        Check(p.transform.position.y > 2.9f, "Se salta a la plataforma de carga de 2 m: " + p.transform.position);
+        Tp(new Vector3(-39f, 3.1f, 13f)); yield return Esperar(0.4f);
+        Check(registro.Recogidos == antes + 1, "Componente del almacén automatizado recogido");
+
+        // ---------------- Planta de generadores: objetivo opcional, placas, escalera, pasarela
+        Tp(new Vector3(61, 1.1f, 45)); yield return Esperar(0.4f);
+        Check(om.Actual != null && om.Actual.id == "seguridad", "El objetivo opcional no cambia el objetivo principal (" + om.Actual?.id + ")");
+        Check(hud.OpcionalMostrado.Contains("generadores"), "El HUD muestra el objetivo opcional: '" + hud.OpcionalMostrado + "'");
+        var placas = Por<SueloElectrificado>("Placas_Generadores");
+        Tp(new Vector3(62.3f, 1.1f, 54)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.F); yield return Esperar(0.3f);
+        Check(placas.FaseActual == PeligroCiclico.Fase.Apagado, "El panel corta las placas electrificadas de la planta");
+        Tp(new Vector3(77.5f, 1.1f, 45)); yield return Esperar(0.3f);
+        yield return Mantener(1.6f, Key.D);
+        Check(p.transform.position.y > 2.9f, "La escalera (orientada por medición) sube a la plataforma del generador 2: " + p.transform.position);
+        Tp(new Vector3(86f, 3.1f, 43.2f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(0.3f);
+        Check(om.Progreso("generadores") == 1, "Generador 2 reactivado (" + om.Progreso("generadores") + "/3)");
+        Tp(new Vector3(91, 3.1f, 48)); yield return Esperar(0.3f);
+        yield return Mantener(2.6f, Key.W);
+        Check(p.transform.position.y > 2.9f && p.transform.position.z > 60.5f, "La pasarela une las dos plataformas: " + p.transform.position);
+        yield return Esperar(1.1f);
+        Tp(new Vector3(91, 3.1f, 63.2f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(0.3f);
+        Tp(new Vector3(94.5f, 3.1f, 68.5f)); yield return Esperar(0.4f);
+        Check(registro.Recogidos == antes + 2, "Componente de la planta de generadores recogido");
+        yield return Esperar(1.1f);
+        Tp(new Vector3(65.5f, 1.1f, 72.5f)); yield return Esperar(0.3f);
+        yield return Pulsar(Key.E); yield return Esperar(0.5f);
+        Check(om.EstaCompletado("generadores"), "Los tres generadores completan el objetivo opcional");
+        yield return Esperar(2.8f);
+        Check(Por<CompuertaDeslizante>("Reja_Pasarela").Abierta, "Recompensa: la reja de la pasarela de la fundición se abre");
+        Check(Por<SueloElectrificado>("Escoria_Caliente").FaseActual == PeligroCiclico.Fase.Apagado, "Recompensa: la escoria caliente se apaga");
+
+        // ---------------- Fundición: atajo de un solo sentido, pasarela elevada con salto y torreta
+        Tp(new Vector3(47.5f, 1.1f, 95)); yield return Esperar(0.3f);
+        Check(hud.IndicacionMostrada.Contains("otro lado"), "Desde la fundición, el atajo al muelle está bloqueado: '" + hud.IndicacionMostrada + "'");
+        Tp(new Vector3(101, 1.1f, 82.6f)); yield return Esperar(0.3f);
+        yield return Mantener(4.4f, Key.W);
+        Check(p.transform.position.y > 2.9f && p.transform.position.z > 99f, "Escalera, rellano y reja abierta llevan a la pasarela: " + p.transform.position);
+        Tp(new Vector3(101.5f, 3.1f, 106.5f)); yield return Esperar(0.3f);
+        yield return Saltar(Key.W, 0.9f);
+        Check(p.transform.position.y > 2.9f && p.transform.position.z > 110.2f, "Se salta el hueco de la pasarela: " + p.transform.position);
+        salud.Curar(5);
+        var torF = Por<TorretaElectrica>("Torreta_Fundicion");
+        Tp(new Vector3(100.3f, 3.1f, 119.5f)); yield return Esperar(0.2f);
+        yield return Pulsar(Key.E); yield return Esperar(0.2f);
+        var chispasT = torF.transform.Find("Cabeza/Chispas");
+        Check(torF.EstadoActual == TorretaElectrica.Estado.Aturdida, "El pulso aturde a la torreta de la pasarela");
+        Check(chispasT != null && chispasT.GetComponent<ParticleSystem>().particleCount > 0, "La torreta suelta chispas al recibir el pulso");
+        Tp(new Vector3(101.5f, 3.1f, 128.3f)); yield return Esperar(0.4f);
+        Check(registro.Recogidos == antes + 3, "Componente del final de la pasarela recogido");
+        salud.Curar(5);
+
+        // ---------------- Centro de seguridad: compuerta bloqueada, torreta que protege el panel, armario secreto
+        Tp(new Vector3(-31, 1.1f, 121)); yield return Esperar(0.4f);
+        Check(hud.OpcionalMostrado.Contains("torreta del muelle"), "El HUD muestra el objetivo opcional de seguridad: '" + hud.OpcionalMostrado + "'");
+        var accesoSeg = Por<CompuertaDeslizante>("Compuerta_Seguridad_Muelle");
+        Tp(new Vector3(-18.5f, 1.1f, 125)); yield return Esperar(0.3f);
+        Check(hud.IndicacionMostrada.Contains("Bloqueo"), "Sin abrir la puerta de seguridad, el acceso al muelle está bloqueado: '" + hud.IndicacionMostrada + "'");
+        yield return Pulsar(Key.F); yield return Esperar(0.3f);
+        Check(!accesoSeg.Abierta, "El centro de seguridad no permite saltarse la puerta de seguridad");
+        var torS = Por<TorretaElectrica>("Torreta_Seguridad");
+        Tp(new Vector3(-33.8f, 2.1f, 142.6f)); yield return Esperar(0.2f);
+        yield return Pulsar(Key.E); yield return Esperar(0.2f);
+        Check(torS.EstadoActual == TorretaElectrica.Estado.Aturdida, "El pulso aturde a la torreta que protege el panel");
+        yield return Pulsar(Key.F); yield return Esperar(0.3f);
+        Check(om.EstaCompletado("vigilancia") && Por<TorretaElectrica>("Torreta_Muelle").Inutilizada, "El panel desconecta para siempre la torreta del muelle");
+        salud.Curar(5);
+        Tp(new Vector3(-52.5f, 1.1f, 145)); yield return Esperar(1.1f); // recarga del pulso
+        yield return Pulsar(Key.E); yield return Esperar(1.6f);
+        Check(Por<CompuertaDeslizante>("Panel_Secreto_Seguridad").Abierta, "El pulso abre el armario secreto del centro de seguridad");
+        Tp(new Vector3(-62, 1.1f, 146)); yield return Esperar(0.4f);
+        Check(registro.Recogidos == antes + 4, "Componente del armario secreto recogido");
+        salud.Curar(5);
+        SetEnemigosActivos(false);
     }
 
     IEnumerator Saltar(Key dir, float segundos)

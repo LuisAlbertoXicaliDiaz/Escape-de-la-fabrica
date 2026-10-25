@@ -52,6 +52,12 @@ public class ElectricPulse : MonoBehaviour
     // Momento (en tiempo de juego) a partir del cual se permite el siguiente pulso.
     private float proximoPulsoPermitido = 0f;
 
+    /// <summary>
+    /// 0 justo después de un pulso y 1 cuando el siguiente ya está disponible (lo muestra el HUD).
+    /// </summary>
+    public float ProgresoRecarga =>
+        tiempoEspera <= 0f ? 1f : Mathf.Clamp01(1f - (proximoPulsoPermitido - Time.time) / tiempoEspera);
+
     // Material compartido por todas las ondas. Se crea una sola vez y se destruye al final.
     private Material materialOnda;
 

@@ -48,8 +48,11 @@ public class TorretaElectrica : MonoBehaviour, IActivable
     private void OnEnable() { ElectricPulse.PulsoEmitido += AlRecibirPulso; }
     private void OnDisable() { ElectricPulse.PulsoEmitido -= AlRecibirPulso; }
 
-    public void Activar() { if (EstadoActual == Estado.Apagada) CambiarEstado(Estado.Barrido); }
-    public void Desactivar() { CambiarEstado(Estado.Apagada); }
+    /// <summary>True si un panel la ha desconectado: la alarma ya no puede volver a encenderla.</summary>
+    public bool Inutilizada { get; private set; }
+
+    public void Activar() { if (EstadoActual == Estado.Apagada && !Inutilizada) CambiarEstado(Estado.Barrido); }
+    public void Desactivar() { Inutilizada = true; CambiarEstado(Estado.Apagada); }
 
     private void Update()
     {

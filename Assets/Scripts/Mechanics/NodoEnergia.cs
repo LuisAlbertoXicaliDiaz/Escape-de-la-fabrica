@@ -10,6 +10,8 @@ public class NodoEnergia : MonoBehaviour
     [SerializeField] private float alcance = 4.5f;
     [SerializeField] private string objetivo = "nodos";
     [SerializeField] private Light luz;
+    [Tooltip("Nombre en los mensajes (por ejemplo, \"Nodo eléctrico\" o \"Generador\").")]
+    [SerializeField] private string etiqueta = "Nodo eléctrico";
 
     public bool Activo { get; private set; }
 
@@ -32,7 +34,7 @@ public class NodoEnergia : MonoBehaviour
         float d = Vector3.Distance(origen, transform.position);
         if (d > alcance)
         {
-            if (d < alcance * 2.5f && hud != null) hud.MostrarMensaje("Nodo eléctrico: acércate más para reactivarlo", 1.5f);
+            if (d < alcance * 2.5f && hud != null) hud.MostrarMensaje(etiqueta + ": acércate más para reactivarlo", 1.5f);
             return;
         }
 
@@ -43,7 +45,7 @@ public class NodoEnergia : MonoBehaviour
         if (objetivos != null)
         {
             objetivos.Progresar(objetivo);
-            if (hud != null) hud.MostrarMensaje("Nodo eléctrico reactivado (" + objetivos.Progreso(objetivo) + "/3)");
+            if (hud != null) hud.MostrarMensaje(etiqueta + " reactivado (" + objetivos.Progreso(objetivo) + "/3)");
         }
     }
 }

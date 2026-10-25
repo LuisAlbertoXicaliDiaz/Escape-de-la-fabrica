@@ -8,9 +8,10 @@ public class SueloElectrificado : PeligroCiclico
 {
     [SerializeField] private Light[] luces;
     [SerializeField] private ParticleSystem chispas;
-
-    private static readonly Color ColorAviso = new Color(1f, 0.7f, 0.1f);
-    private static readonly Color ColorDescarga = new Color(0.35f, 0.85f, 1f);
+    [Tooltip("Color de las luces durante el aviso.")]
+    [SerializeField] private Color colorAviso = new Color(1f, 0.7f, 0.1f);
+    [Tooltip("Color durante la fase peligrosa (cian para electricidad, naranja para escoria caliente).")]
+    [SerializeField] private Color colorDescarga = new Color(0.35f, 0.85f, 1f);
     private AudioSource zumbido;
 
     protected override void Start()
@@ -27,7 +28,7 @@ public class SueloElectrificado : PeligroCiclico
         {
             if (l == null) continue;
             l.enabled = f == Fase.Aviso || f == Fase.Peligro;
-            l.color = f == Fase.Peligro ? ColorDescarga : ColorAviso;
+            l.color = f == Fase.Peligro ? colorDescarga : colorAviso;
             l.intensity = f == Fase.Peligro ? 6f : 2.5f;
         }
         if (chispas != null) { if (f == Fase.Peligro) chispas.Play(); else chispas.Stop(); }

@@ -3,25 +3,37 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Interfaz de juego discreta: integridad de R-01, objetivo actual, componentes recogidos,
-/// indicación de interacción, mensajes breves, registros de mantenimiento y destello de daño.
-/// Se construye por código al empezar (como VictoryScreen), así que basta con añadir el componente.
+/// Interfaz de juego: integridad (celdas de batería), objetivo actual con barra de progreso,
+/// componentes recogidos, recarga del pulso, indicación de interacción, mensajes, registros,
+/// ayuda de controles al empezar y viñeta de daño.
+/// Se construye por código al empezar (como VictoryScreen) con los iconos de IconosHUD.
 /// </summary>
 public class GameplayHUD : MonoBehaviour
 {
     private static readonly Color Cian = new Color(0.3f, 0.9f, 1f);
-    private static readonly Color Naranja = new Color(1f, 0.6f, 0.2f);
+    private static readonly Color Ambar = new Color(1f, 0.68f, 0.2f);
+    private static readonly Color Fondo = new Color(0.03f, 0.06f, 0.09f, 0.78f);
+    private static readonly Color CeldaVacia = new Color(0.25f, 0.32f, 0.38f, 0.6f);
+    private const int MaxCeldas = 10;
+
+    [SerializeField] private float duracionAyudaControles = 12f;
 
     private Font fuente;
-    private Text textoVida, textoObjetivo, textoContador, textoIndicacion, textoMensaje, textoRegistro;
-    private Image[] pips;
-    private Image destello;
-    private GameObject panelRegistro;
+    private Text textoObjetivo, textoContador, textoIndicacion, textoMensaje, textoRegistro, textoPulso, textoOpcional;
+    private GameObject panelOpcional;
+    private Image[] celdas;
+    private Image vineta, barraObjetivo, fondoBarraObjetivo, barraPulso, iconoPulso;
+    private GameObject panelIndicacion, panelMensaje, panelRegistro, panelAyuda;
     private Coroutine rutinaMensaje, rutinaRegistro, rutinaDestello;
 
     private PlayerHealth salud;
     private ObjectiveManager objetivos;
     private RegistroColeccionables coleccionables;
+    private ElectricPulse pulso;
+
+    public string ObjetivoMostrado => textoObjetivo.text;
+    public string OpcionalMostrado => panelOpcional.activeSelf ? textoOpcional.text : "";
+    public string IndicacionMostrada => panelIndicacion.activeSelf ? textoIndicacion.text : "";
 
     private void Awake()
     {
@@ -34,6 +46,7 @@ public class GameplayHUD : MonoBehaviour
         salud = FindAnyObjectByType<PlayerHealth>();
         objetivos = FindAnyObjectByType<ObjectiveManager>();
         coleccionables = FindAnyObjectByType<RegistroColeccionables>();
+        pulso = FindAnyObjectByType<ElectricPulse>();
 
         if (salud != null)
         {
@@ -54,6 +67,7 @@ public class GameplayHUD : MonoBehaviour
             coleccionables.Cambio += ActualizarContador;
             ActualizarContador();
         }
+        StartCoroutine(OcultarAyuda());
     }
 
     private void OnDestroy()
@@ -73,54 +87,73 @@ public class GameplayHUD : MonoBehaviour
         if (coleccionables != null) coleccionables.Cambio -= ActualizarContador;
     }
 
+    private void Update()
+    {
+        if (pulso == null) return;
+        float p = pulso.isActiveAndEnabled ? pulso.ProgresoRecarga : 0f;
+        barraPulso.fillAmount = p;
+        bool listo = p >= 1f;
+        barraPulso.color = listo ? Cian : new Color(0.3f, 0.6f, 0.75f);
+        iconoPulso.color = listo ? Cian : new Color(0.35f, 0.45f, 0.5f);
+        textoPulso.text = listo ? "PULSO  [E]" : "RECARGANDO";
+    }
+
     // ------------------------------------------------------------------ API
 
     public void MostrarIndicacion(string texto)
     {
-        textoIndicacion.text = texto ?? "";
-        textoIndicacion.enabled = !string.IsNullOrEmpty(texto);
+        bool hay = !string.IsNullOrEmpty(texto);
+        panelIndicacion.SetActive(hay);
+        // El texto llega como "F — Acción": la tecla va en su propio recuadro.
+        textoIndicacion.text = hay && texto.StartsWith("F — ") ? texto.Substring(4) : texto ?? "";
     }
 
     public void MostrarMensaje(string texto, float duracion = 2.5f)
     {
         if (rutinaMensaje != null) StopCoroutine(rutinaMensaje);
-        rutinaMensaje = StartCoroutine(Temporal(textoMensaje.gameObject, duracion, () => textoMensaje.text = texto));
+        rutinaMensaje = StartCoroutine(Temporal(panelMensaje, duracion, () => textoMensaje.text = texto));
     }
 
-    public void MostrarRegistro(string titulo, string texto, float duracion = 8f)
+    public void MostrarRegistro(string titulo, string texto, float duracion = 9f)
     {
         if (rutinaRegistro != null) StopCoroutine(rutinaRegistro);
-        rutinaRegistro = StartCoroutine(Temporal(panelRegistro, duracion, () => textoRegistro.text = "<b>" + titulo + "</b>\n\n" + texto));
+        rutinaRegistro = StartCoroutine(Temporal(panelRegistro, duracion,
+            () => textoRegistro.text = "<color=#4CE6FF><b>" + titulo.ToUpperInvariant() + "</b></color>\n\n" + texto));
     }
-
-    public string ObjetivoMostrado => textoObjetivo.text;
-    public string IndicacionMostrada => textoIndicacion.enabled ? textoIndicacion.text : "";
 
     // ------------------------------------------------------------------ Eventos
 
     private void ActualizarVida(int vida, int maxima)
     {
-        for (int i = 0; i < pips.Length; i++)
+        for (int i = 0; i < celdas.Length; i++)
         {
-            pips[i].enabled = i < maxima;
-            pips[i].color = i < vida ? Cian : new Color(0.2f, 0.25f, 0.3f, 0.8f);
+            celdas[i].gameObject.SetActive(i < maxima);
+            celdas[i].color = i < vida ? (vida <= 1 ? new Color(1f, 0.35f, 0.25f) : Cian) : CeldaVacia;
         }
     }
 
     private void ActualizarObjetivo()
     {
         var o = objetivos.Actual;
-        textoObjetivo.text = o != null ? "OBJETIVO: " + ObjectiveManager.Formatear(o) : "";
+        textoObjetivo.text = o != null ? o.descripcion : "";
+        bool conBarra = o != null && o.requerido > 1;
+        fondoBarraObjetivo.gameObject.SetActive(conBarra);
+        if (conBarra) barraObjetivo.fillAmount = o.progreso / (float)o.requerido;
+        if (conBarra) textoObjetivo.text += "   " + o.progreso + "/" + o.requerido;
+
+        var opcional = objetivos.OpcionalActual;
+        panelOpcional.SetActive(opcional != null);
+        if (opcional != null) textoOpcional.text = ObjectiveManager.Formatear(opcional);
     }
 
     private void ActualizarContador()
     {
-        textoContador.text = coleccionables.Total > 0 ? "Componentes " + coleccionables.Recogidos + "/" + coleccionables.Total : "";
+        textoContador.text = coleccionables.Total > 0 ? coleccionables.Recogidos + " / " + coleccionables.Total : "";
     }
 
     private void AlCompletarObjetivo(ObjectiveManager.Objetivo o)
     {
-        if (o.id != "escapar") MostrarMensaje("Objetivo completado");
+        if (o.id != "escapar") MostrarMensaje("OBJETIVO COMPLETADO");
     }
 
     private void AlRecibirDanio()
@@ -129,7 +162,7 @@ public class GameplayHUD : MonoBehaviour
         rutinaDestello = StartCoroutine(Destellar());
     }
 
-    private void AlDesactivarse() => MostrarMensaje("R-01 DESACTIVADO — reiniciando en el último punto de control", 2f);
+    private void AlDesactivarse() => MostrarMensaje("R-01 DESACTIVADO · reiniciando en el último punto de control", 2f);
     private void AlReaparecer() => MostrarMensaje("Sistemas restaurados");
 
     // ------------------------------------------------------------------ Construcción
@@ -145,75 +178,147 @@ public class GameplayHUD : MonoBehaviour
         escalador.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         escalador.referenceResolution = new Vector2(1920f, 1080f);
         escalador.matchWidthOrHeight = 0.5f;
+        Transform r = raiz.transform;
 
-        destello = Imagen(raiz.transform, "DestelloDanio", new Color(1f, 0f, 0f, 0f));
-        Estirar(destello.rectTransform);
-        destello.raycastTarget = false;
+        vineta = Imagen(r, "VinetaDanio", IconosHUD.Vineta, new Color(1f, 0f, 0f, 0f));
+        Estirar(vineta.rectTransform);
 
-        // Esquina superior izquierda: integridad y objetivo.
-        textoVida = Texto(raiz.transform, "Integridad", "INTEGRIDAD", 26, Cian, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(40, -30), new Vector2(400, 40));
-        pips = new Image[10];
-        for (int i = 0; i < pips.Length; i++)
+        // --- Panel superior izquierdo: integridad + objetivo ---
+        var panelEstado = Panel(r, "PanelEstado", new Vector2(0, 1), new Vector2(32, -28), new Vector2(560, 172));
+        Acento(panelEstado.transform, Cian);
+        Texto(panelEstado.transform, "Titulo", "R-01  ·  INTEGRIDAD", 22, Cian, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(24, -14), new Vector2(400, 30), FontStyle.Bold);
+        celdas = new Image[MaxCeldas];
+        for (int i = 0; i < MaxCeldas; i++)
         {
-            pips[i] = Imagen(raiz.transform, "Pip" + i, Cian);
-            var r = pips[i].rectTransform;
-            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
-            r.sizeDelta = new Vector2(34, 16);
-            r.anchoredPosition = new Vector2(40 + i * 40, -72);
+            celdas[i] = Imagen(panelEstado.transform, "Celda" + i, IconosHUD.Bateria, Cian);
+            Colocar(celdas[i].rectTransform, new Vector2(0, 1), new Vector2(24 + i * 30, -50), new Vector2(22, 38));
         }
-        textoObjetivo = Texto(raiz.transform, "Objetivo", "", 28, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(40, -104), new Vector2(1100, 80));
+        var rombo = Imagen(panelEstado.transform, "IconoObjetivo", IconosHUD.Rombo, Ambar);
+        Colocar(rombo.rectTransform, new Vector2(0, 1), new Vector2(24, -102), new Vector2(18, 18));
+        Texto(panelEstado.transform, "TituloObjetivo", "OBJETIVO", 18, Ambar, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(50, -100), new Vector2(300, 24), FontStyle.Bold);
+        textoObjetivo = Texto(panelEstado.transform, "Objetivo", "", 22, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(24, -124), new Vector2(520, 30));
+        textoObjetivo.horizontalOverflow = HorizontalWrapMode.Wrap;
+        fondoBarraObjetivo = Imagen(panelEstado.transform, "FondoBarraObjetivo", IconosHUD.Panel, new Color(1, 1, 1, 0.12f));
+        fondoBarraObjetivo.type = Image.Type.Sliced;
+        Colocar(fondoBarraObjetivo.rectTransform, new Vector2(0, 1), new Vector2(24, -156), new Vector2(512, 8));
+        barraObjetivo = Imagen(fondoBarraObjetivo.transform, "Barra", IconosHUD.Panel, Ambar);
 
-        // Esquina superior derecha: coleccionables.
-        textoContador = Texto(raiz.transform, "Contador", "", 26, Naranja, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-40, -30), new Vector2(500, 40));
+        // Objetivo opcional (solo visible cuando hay uno descubierto).
+        var po = Panel(r, "PanelOpcional", new Vector2(0, 1), new Vector2(32, -208), new Vector2(560, 64));
+        panelOpcional = po.gameObject;
+        Acento(po.transform, Cian);
+        var romboOpcional = Imagen(po.transform, "IconoOpcional", IconosHUD.Rombo, Cian);
+        Colocar(romboOpcional.rectTransform, new Vector2(0, 1), new Vector2(24, -12), new Vector2(14, 14));
+        Texto(po.transform, "TituloOpcional", "OPCIONAL", 15, Cian, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(46, -9), new Vector2(200, 20), FontStyle.Bold);
+        textoOpcional = Texto(po.transform, "Opcional", "", 19, new Color(0.85f, 0.95f, 1f), TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(24, -32), new Vector2(520, 28));
+        textoOpcional.horizontalOverflow = HorizontalWrapMode.Wrap;
+        panelOpcional.SetActive(false);
+        barraObjetivo.type = Image.Type.Filled; barraObjetivo.fillMethod = Image.FillMethod.Horizontal;
+        Estirar(barraObjetivo.rectTransform);
 
-        // Abajo al centro: indicación de interacción. Centro: mensajes breves.
-        textoIndicacion = Texto(raiz.transform, "Indicacion", "", 32, Color.white, TextAnchor.MiddleCenter, new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(1200, 50));
-        textoIndicacion.enabled = false;
-        textoMensaje = Texto(raiz.transform, "Mensaje", "", 36, Cian, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 220), new Vector2(1600, 60));
-        textoMensaje.gameObject.SetActive(false);
+        // --- Panel superior derecho: componentes y pulso ---
+        var panelDerecho = Panel(r, "PanelRecursos", new Vector2(1, 1), new Vector2(-32, -28), new Vector2(300, 112));
+        Acento(panelDerecho.transform, Ambar);
+        var engranaje = Imagen(panelDerecho.transform, "IconoComponentes", IconosHUD.Engranaje, Ambar);
+        Colocar(engranaje.rectTransform, new Vector2(0, 1), new Vector2(22, -14), new Vector2(34, 34));
+        Texto(panelDerecho.transform, "TituloComponentes", "COMPONENTES", 16, Ambar, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(66, -12), new Vector2(200, 22), FontStyle.Bold);
+        textoContador = Texto(panelDerecho.transform, "Contador", "", 22, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(66, -32), new Vector2(200, 28));
+        iconoPulso = Imagen(panelDerecho.transform, "IconoPulso", IconosHUD.Rayo, Cian);
+        Colocar(iconoPulso.rectTransform, new Vector2(0, 1), new Vector2(22, -62), new Vector2(34, 34));
+        textoPulso = Texto(panelDerecho.transform, "TextoPulso", "PULSO  [E]", 16, Cian, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(66, -62), new Vector2(200, 22), FontStyle.Bold);
+        var fondoPulso = Imagen(panelDerecho.transform, "FondoPulso", IconosHUD.Panel, new Color(1, 1, 1, 0.12f));
+        fondoPulso.type = Image.Type.Sliced;
+        Colocar(fondoPulso.rectTransform, new Vector2(0, 1), new Vector2(66, -88), new Vector2(206, 8));
+        barraPulso = Imagen(fondoPulso.transform, "Barra", IconosHUD.Panel, Cian);
+        barraPulso.type = Image.Type.Filled; barraPulso.fillMethod = Image.FillMethod.Horizontal;
+        Estirar(barraPulso.rectTransform);
 
-        // Panel de registros de mantenimiento.
-        var fondo = Imagen(raiz.transform, "PanelRegistro", new Color(0f, 0.05f, 0.08f, 0.85f));
-        panelRegistro = fondo.gameObject;
-        var rf = fondo.rectTransform;
-        rf.anchorMin = rf.anchorMax = rf.pivot = new Vector2(0.5f, 0);
-        rf.sizeDelta = new Vector2(1100, 260);
-        rf.anchoredPosition = new Vector2(0, 220);
-        textoRegistro = Texto(panelRegistro.transform, "TextoRegistro", "", 26, new Color(0.85f, 0.95f, 1f), TextAnchor.UpperLeft, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1040, 220));
+        // --- Indicación de interacción: recuadro de tecla + acción ---
+        panelIndicacion = Panel(r, "PanelIndicacion", new Vector2(0.5f, 0), new Vector2(0, 150), new Vector2(760, 64)).gameObject;
+        var tecla = Imagen(panelIndicacion.transform, "Tecla", IconosHUD.Marco, Cian);
+        tecla.type = Image.Type.Sliced;
+        Colocar(tecla.rectTransform, new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(46, 46));
+        Texto(tecla.transform, "Letra", "F", 26, Cian, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46, 46), FontStyle.Bold);
+        textoIndicacion = Texto(panelIndicacion.transform, "Accion", "", 26, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(78, 0), new Vector2(670, 50));
+        panelIndicacion.SetActive(false);
+
+        // --- Mensajes breves (banda central) ---
+        var pm = Panel(r, "PanelMensaje", new Vector2(0.5f, 0.5f), new Vector2(0, 230), new Vector2(1100, 64));
+        panelMensaje = pm.gameObject;
+        textoMensaje = Texto(pm.transform, "Mensaje", "", 28, Cian, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1060, 56), FontStyle.Bold);
+        panelMensaje.SetActive(false);
+
+        // --- Registros de mantenimiento ---
+        var pr = Panel(r, "PanelRegistro", new Vector2(0.5f, 0), new Vector2(0, 230), new Vector2(1100, 270));
+        Acento(pr.transform, Cian);
+        panelRegistro = pr.gameObject;
+        textoRegistro = Texto(pr.transform, "TextoRegistro", "", 24, new Color(0.85f, 0.95f, 1f), TextAnchor.UpperLeft, new Vector2(0.5f, 0.5f), new Vector2(10, 0), new Vector2(1020, 230));
         textoRegistro.supportRichText = true;
         textoRegistro.horizontalOverflow = HorizontalWrapMode.Wrap;
         panelRegistro.SetActive(false);
+
+        // --- Ayuda de controles (desaparece sola) ---
+        var pa = Panel(r, "PanelAyuda", new Vector2(0, 0), new Vector2(32, 32), new Vector2(560, 150));
+        panelAyuda = pa.gameObject;
+        var ayuda = Texto(pa.transform, "Controles",
+            "<b><color=#4CE6FF>CONTROLES</color></b>\nWASD  mover    ·    Espacio  saltar    ·    Shift  rodar\nE  pulso eléctrico    ·    F  interactuar\nRatón  cámara    ·    Esc  liberar cursor",
+            19, new Color(0.88f, 0.95f, 1f), TextAnchor.MiddleLeft, new Vector2(0.5f, 0.5f), new Vector2(8, 0), new Vector2(520, 130));
+        ayuda.supportRichText = true;
     }
 
-    private Text Texto(Transform padre, string nombre, string contenido, int tamano, Color color, TextAnchor alineacion, Vector2 ancla, Vector2 posicion, Vector2 tam)
+    private RectTransform Panel(Transform padre, string nombre, Vector2 ancla, Vector2 pos, Vector2 tam)
+    {
+        var img = Imagen(padre, nombre, IconosHUD.Panel, Fondo);
+        img.type = Image.Type.Sliced;
+        Colocar(img.rectTransform, ancla, pos, tam);
+        return img.rectTransform;
+    }
+
+    /// <summary>Barra de color en el borde izquierdo del panel.</summary>
+    private void Acento(Transform panel, Color color)
+    {
+        var a = Imagen(panel, "Acento", IconosHUD.Panel, color);
+        a.type = Image.Type.Sliced;
+        var rt = a.rectTransform;
+        rt.anchorMin = new Vector2(0, 0); rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 0.5f);
+        rt.sizeDelta = new Vector2(5, -20); rt.anchoredPosition = new Vector2(6, 0);
+    }
+
+    private Text Texto(Transform padre, string nombre, string contenido, int tamano, Color color, TextAnchor alineacion,
+                       Vector2 ancla, Vector2 posicion, Vector2 tam, FontStyle estilo = FontStyle.Normal)
     {
         var go = new GameObject(nombre, typeof(RectTransform), typeof(Text));
         go.transform.SetParent(padre, false);
-        var r = go.GetComponent<RectTransform>();
-        r.anchorMin = r.anchorMax = r.pivot = ancla;
-        r.anchoredPosition = posicion;
-        r.sizeDelta = tam;
+        Colocar(go.GetComponent<RectTransform>(), ancla, posicion, tam);
         var t = go.GetComponent<Text>();
-        t.font = fuente; t.fontSize = tamano; t.color = color; t.text = contenido; t.alignment = alineacion;
+        t.font = fuente; t.fontSize = tamano; t.color = color; t.text = contenido; t.alignment = alineacion; t.fontStyle = estilo;
         t.raycastTarget = false;
         var sombra = go.AddComponent<Shadow>();
-        sombra.effectColor = new Color(0, 0, 0, 0.8f);
+        sombra.effectColor = new Color(0, 0, 0, 0.7f);
         return t;
     }
 
-    private static Image Imagen(Transform padre, string nombre, Color color)
+    private static Image Imagen(Transform padre, string nombre, Sprite sprite, Color color)
     {
         var go = new GameObject(nombre, typeof(RectTransform), typeof(Image));
         go.transform.SetParent(padre, false);
         var img = go.GetComponent<Image>();
+        img.sprite = sprite;
         img.color = color;
         img.raycastTarget = false;
         return img;
     }
 
-    private static void Estirar(RectTransform r)
+    private static void Colocar(RectTransform rt, Vector2 ancla, Vector2 pos, Vector2 tam)
     {
-        r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
+        rt.anchorMin = rt.anchorMax = rt.pivot = ancla;
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = tam;
+    }
+
+    private static void Estirar(RectTransform rt)
+    {
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
     }
 
     private IEnumerator Temporal(GameObject objeto, float duracion, System.Action preparar)
@@ -224,13 +329,19 @@ public class GameplayHUD : MonoBehaviour
         objeto.SetActive(false);
     }
 
+    private IEnumerator OcultarAyuda()
+    {
+        yield return new WaitForSeconds(duracionAyudaControles);
+        panelAyuda.SetActive(false);
+    }
+
     private IEnumerator Destellar()
     {
-        for (float t = 0; t < 0.45f; t += Time.deltaTime)
+        for (float t = 0; t < 0.6f; t += Time.deltaTime)
         {
-            destello.color = new Color(1f, 0f, 0f, Mathf.Lerp(0.35f, 0f, t / 0.45f));
+            vineta.color = new Color(1f, 0.1f, 0.05f, Mathf.Lerp(0.85f, 0f, t / 0.6f));
             yield return null;
         }
-        destello.color = new Color(1f, 0f, 0f, 0f);
+        vineta.color = new Color(1f, 0f, 0f, 0f);
     }
 }

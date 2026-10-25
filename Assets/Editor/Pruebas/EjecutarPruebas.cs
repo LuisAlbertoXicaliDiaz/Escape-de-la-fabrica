@@ -20,6 +20,29 @@ public static class EjecutarPruebas
         EditorApplication.delayCall += () => EditorApplication.EnterPlaymode();
     }
 
+    /// <summary>
+    /// Construye el nivel dos veces seguidas y compara el número de objetos de cada tipo:
+    /// el constructor debe partir siempre de SampleScene y no acumular duplicados.
+    /// </summary>
+    public static void Idempotencia()
+    {
+        string Contar()
+        {
+            EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.Escena);
+            return "objetos=" + Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Length
+                 + " enemigos=" + Object.FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length
+                 + " torretas=" + Object.FindObjectsByType<TorretaElectrica>(FindObjectsSortMode.None).Length
+                 + " checkpoints=" + Object.FindObjectsByType<Checkpoint>(FindObjectsSortMode.None).Length
+                 + " gestores=" + Object.FindObjectsByType<ObjectiveManager>(FindObjectsSortMode.None).Length
+                 + " jugadores=" + Object.FindObjectsByType<PlayerController>(FindObjectsSortMode.None).Length;
+        }
+        ConstructorFabricaAmpliada.Construir();
+        string primera = Contar();
+        ConstructorFabricaAmpliada.Construir();
+        string segunda = Contar();
+        Debug.Log("[IDEMPOTENCIA] primera: " + primera + " | segunda: " + segunda + " | " + (primera == segunda ? "IGUALES" : "DIFERENTES"));
+    }
+
     public static void Capturas()
     {
         EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.Escena);
@@ -55,9 +78,32 @@ public static class EjecutarPruebas
         Foto("09_ruta_elevada", new Vector3(5, 4f, 88), new Vector3(-10, 3f, 112));
         Foto("10_acceso_hub", new Vector3(8, 3f, 52), new Vector3(-15, 2f, 64));
 
-        cam.orthographic = true; cam.orthographicSize = 75; cam.aspect = 1280f / 720f;
-        cam.transform.SetPositionAndRotation(new Vector3(0, 150, 65), Quaternion.Euler(90, 0, 0));
-        Foto("00_planta", new Vector3(0, 150, 65), new Vector3(0, 0, 65.01f));
+        // Primeros planos de los enemigos (el dron se eleva a su altura de vuelo, como haría el NavMeshAgent).
+        void Retrato(string nombreObjeto, string foto, float elevar, Vector3 desde, float alturaMirada)
+        {
+            var go = GameObject.Find(nombreObjeto);
+            if (go == null) { Debug.LogWarning("[CAPTURAS] No existe " + nombreObjeto); return; }
+            go.transform.position += Vector3.up * elevar;
+            Vector3 c = go.transform.position + Vector3.up * alturaMirada;
+            Foto(foto, c + go.transform.TransformDirection(desde), c);
+        }
+        Retrato("Dron_Almacen", "11_dron_frente", 2.2f, new Vector3(1.6f, 0.6f, 2.6f), 0f);
+        Retrato("Dron_Calderas", "12_dron_lado", 2.2f, new Vector3(-2.8f, 1.2f, -0.6f), 0f);
+        Retrato("Centinela_Muelle", "13_centinela", 0f, new Vector3(2.4f, 1.0f, 3.6f), 1.3f);
+        Retrato("Torreta_Laboratorio", "14_torreta", 0f, new Vector3(-2.6f, 1.2f, -2.8f), 1.8f);
+
+        // Zonas de la expansión.
+        Foto("15_almacen_automatizado", new Vector3(-19, 4f, -38), new Vector3(-40, 1.5f, -5));
+        Foto("16_generadores", new Vector3(60, 4f, 33), new Vector3(90, 2f, 60));
+        Foto("17_fundicion", new Vector3(50, 4.5f, 84), new Vector3(78, 2f, 118));
+        Foto("18_pasarela_fundicion", new Vector3(101.5f, 4.6f, 99.5f), new Vector3(101.5f, 3f, 125));
+        Foto("19_centro_seguridad", new Vector3(-20, 4f, 113), new Vector3(-38, 2f, 146));
+        Foto("20_sector_exterior", new Vector3(20, 4.5f, 133), new Vector3(28, 2f, 175));
+        Foto("21_salida_norte", new Vector3(28, 3.5f, 172), new Vector3(40, 3f, 191));
+
+        cam.orthographic = true; cam.orthographicSize = 122; cam.aspect = 1280f / 720f;
+        cam.transform.SetPositionAndRotation(new Vector3(20, 200, 75), Quaternion.Euler(90, 0, 0));
+        Foto("00_planta", new Vector3(20, 200, 75), new Vector3(20, 0, 75.01f));
         Object.DestroyImmediate(camGO);
         Debug.Log("[CAPTURAS] Guardadas en " + salida);
     }

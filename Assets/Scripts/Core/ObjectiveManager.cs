@@ -15,7 +15,10 @@ public class ObjectiveManager : MonoBehaviour
         public string id;
         [TextArea] public string descripcion;
         [Min(1)] public int requerido = 1;
+        [Tooltip("Los objetivos opcionales no bloquean la misión principal: el HUD los muestra aparte cuando se descubren.")]
+        public bool opcional;
         [NonSerialized] public int progreso;
+        [NonSerialized] public bool descubierto;
         public bool Completado => progreso >= requerido;
     }
 
@@ -32,9 +35,28 @@ public class ObjectiveManager : MonoBehaviour
     {
         get
         {
-            foreach (var o in objetivos) if (!o.Completado) return o;
+            foreach (var o in objetivos) if (!o.Completado && !o.opcional) return o;
             return null;
         }
+    }
+
+    /// <summary>Primer objetivo opcional descubierto y sin completar (o null).</summary>
+    public Objetivo OpcionalActual
+    {
+        get
+        {
+            foreach (var o in objetivos) if (o.opcional && o.descubierto && !o.Completado) return o;
+            return null;
+        }
+    }
+
+    /// <summary>Hace visible un objetivo opcional en el HUD (por ejemplo, al entrar en su zona).</summary>
+    public void Descubrir(string id)
+    {
+        Objetivo o = Buscar(id);
+        if (o == null || o.descubierto) return;
+        o.descubierto = true;
+        Cambio?.Invoke();
     }
 
     private void OnEnable() { ExitTrigger.NivelCompletado += AlEscapar; }
@@ -47,6 +69,7 @@ public class ObjectiveManager : MonoBehaviour
         if (o == null) { Debug.LogWarning("ObjectiveManager: no existe el objetivo '" + id + "'.", this); return; }
         if (o.Completado) return;
 
+        o.descubierto = true;
         o.progreso = Mathf.Min(o.requerido, o.progreso + cantidad);
         if (o.Completado) ObjetivoCompletado?.Invoke(o);
         Cambio?.Invoke();
