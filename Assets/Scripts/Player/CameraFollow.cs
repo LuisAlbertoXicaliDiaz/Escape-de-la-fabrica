@@ -23,6 +23,22 @@ public class CameraFollow : MonoBehaviour
     [Header("Suavidad")]
     [SerializeField] private float tiempoSuavizado = 0.15f;
 
+    [Header("Colisión con paredes")]
+    [Tooltip("Capas que pueden tapar la cámara (muros, suelo, puertas...).")]
+    [SerializeField] private LayerMask capasObstaculo = ~0;
+
+    [Tooltip("Radio de la esfera con la que se comprueba si algo tapa la cámara.")]
+    [SerializeField] private float radioColision = 0.25f;
+
+    [Tooltip("Separación que se deja entre la cámara y la pared que la tapa.")]
+    [SerializeField] private float margenPared = 0.1f;
+
+    [Tooltip("Distancia mínima al objetivo cuando una pared acerca la cámara.")]
+    [SerializeField] private float distanciaMinima = 0.5f;
+
+    // Resultados del SphereCast reutilizados para no reservar memoria cada frame.
+    private readonly RaycastHit[] impactos = new RaycastHit[16];
+
     private Vector3 velocidadActual;
     private float rotacionHorizontal;
     private float rotacionVertical = 15f;
@@ -89,7 +105,14 @@ public class CameraFollow : MonoBehaviour
 
         Vector3 posicionDeseada = CalcularPosicionDeseada();
 
-        if (tiempoSuavizado > 0f)
+        // Si una pared se interpone, la cámara se coloca delante de ella sin suavizado,
+        // para que nunca llegue a verse a través del muro.
+        if (AjustarPorColision(ref posicionDeseada))
+        {
+            transform.position = posicionDeseada;
+            velocidadActual = Vector3.zero;
+        }
+        else if (tiempoSuavizado > 0f)
         {
             transform.position = Vector3.SmoothDamp(
                 transform.position,
@@ -121,6 +144,52 @@ public class CameraFollow : MonoBehaviour
             rotacion * new Vector3(0f, 0f, -distancia);
 
         return puntoObjetivo + desplazamiento;
+    }
+
+    /// <summary>
+    /// Lanza una esfera desde el punto de mira hasta la posición deseada.
+    /// Si choca con algo que no sea el propio objetivo, acerca la posición y devuelve true.
+    /// </summary>
+    private bool AjustarPorColision(ref Vector3 posicionDeseada)
+    {
+        Vector3 puntoObjetivo = objetivo.position + Vector3.up * altura;
+        Vector3 haciaCamara = posicionDeseada - puntoObjetivo;
+        float distanciaDeseada = haciaCamara.magnitude;
+
+        if (distanciaDeseada < 0.0001f) return false;
+
+        Vector3 direccion = haciaCamara / distanciaDeseada;
+
+        int total = Physics.SphereCastNonAlloc(
+            puntoObjetivo,
+            radioColision,
+            direccion,
+            impactos,
+            distanciaDeseada,
+            capasObstaculo,
+            QueryTriggerInteraction.Ignore
+        );
+
+        float distanciaLibre = distanciaDeseada;
+
+        for (int i = 0; i < total; i++)
+        {
+            RaycastHit impacto = impactos[i];
+
+            // Se ignoran los colliders del propio jugador (y de sus hijos).
+            if (impacto.transform.IsChildOf(objetivo)) continue;
+
+            // distance == 0 significa que la esfera ya empezaba dentro del collider.
+            if (impacto.distance <= 0f) continue;
+
+            distanciaLibre = Mathf.Min(distanciaLibre, impacto.distance - margenPared);
+        }
+
+        if (distanciaLibre >= distanciaDeseada) return false;
+
+        distanciaLibre = Mathf.Max(distanciaMinima, distanciaLibre);
+        posicionDeseada = puntoObjetivo + direccion * distanciaLibre;
+        return true;
     }
 
     private Quaternion CalcularRotacion()

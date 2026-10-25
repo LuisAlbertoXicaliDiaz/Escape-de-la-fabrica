@@ -16,6 +16,9 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Velocidad de desplazamiento en metros por segundo.")]
     [SerializeField] private float velocidad = 5f;
 
+    [Tooltip("Grados por segundo con los que R-01 gira para mirar hacia donde camina.")]
+    [SerializeField] private float velocidadGiro = 720f;
+
     [Header("Salto y gravedad")]
     [Tooltip("Velocidad vertical inicial al saltar. Con gravedad -20 y fuerza 7 el salto alcanza aprox. 1.2 m.")]
     [SerializeField] private float fuerzaSalto = 7f;
@@ -30,9 +33,15 @@ public class PlayerController : MonoBehaviour
     private Transform camaraTransform;
     private float velocidadVertical;
 
+    // Punto de aparición: la posición y rotación con las que R-01 empieza el nivel.
+    private Vector3 posicionAparicion;
+    private Quaternion rotacionAparicion;
+
     private void Awake()
     {
         controlador = GetComponent<CharacterController>();
+        posicionAparicion = transform.position;
+        rotacionAparicion = transform.rotation;
     }
 
     private void Start()
@@ -56,6 +65,7 @@ public class PlayerController : MonoBehaviour
         // --- Movimiento horizontal ---
         Vector3 direccion = CalcularDireccion(horizontal, vertical);
         Vector3 movimientoHorizontal = direccion * velocidad;
+        GirarHacia(direccion);
 
         // --- Movimiento vertical (gravedad y salto) ---
         bool enSuelo = controlador.isGrounded;
@@ -82,6 +92,32 @@ public class PlayerController : MonoBehaviour
         {
             velocidadVertical = 0f;
         }
+    }
+
+    /// <summary>
+    /// Devuelve a R-01 al punto de aparición y anula su velocidad vertical.
+    /// Lo usa la zona de caída (FallZone).
+    /// </summary>
+    public void VolverAlPuntoDeAparicion()
+    {
+        // El CharacterController sobrescribe la posición si está activo: se desactiva mientras se mueve.
+        controlador.enabled = false;
+        transform.SetPositionAndRotation(posicionAparicion, rotacionAparicion);
+        controlador.enabled = true;
+
+        velocidadVertical = 0f;
+    }
+
+    /// <summary>
+    /// Gira a R-01 sobre el eje vertical para que mire hacia la dirección de movimiento.
+    /// Si no hay entrada, conserva la orientación actual.
+    /// </summary>
+    private void GirarHacia(Vector3 direccion)
+    {
+        if (direccion.sqrMagnitude < 0.0001f) return;
+
+        Quaternion objetivo = Quaternion.LookRotation(direccion, Vector3.up);
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, objetivo, velocidadGiro * Time.deltaTime);
     }
 
     /// <summary>
