@@ -74,6 +74,27 @@ public static class InspeccionarModelos
             }
             Object.DestroyImmediate(go);
         }
+        // Piezas del Industrial Zone Pack aún sin usar: tamaño, centro respecto al pivote y vista previa.
+        foreach (string carpeta in new[] { "Industrial_Zone_Factory_Set", "Industrial_Zone_Hangar_Concrete" })
+            foreach (string ruta in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Industrial_Zone_Modular_Pack/Prefabs/" + carpeta }).Select(AssetDatabase.GUIDToAssetPath))
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ruta));
+                var rends = go.GetComponentsInChildren<Renderer>();
+                if (rends.Length == 0) { Object.DestroyImmediate(go); continue; }
+                Bounds b = rends[0].bounds; foreach (var r in rends) b.Encapsulate(r.bounds);
+                informe.AppendLine("PACK " + Path.GetFileNameWithoutExtension(ruta) + " tamaño " + b.size.ToString("F2") + " centro " + b.center.ToString("F2")
+                                   + " min " + b.min.ToString("F2") + " colliders " + go.GetComponentsInChildren<Collider>().Length);
+                cam.transform.position = b.center + new Vector3(0.6f, 0.4f, 1f).normalized * b.extents.magnitude * 2.4f;
+                cam.transform.LookAt(b.center);
+                cam.Render();
+                RenderTexture.active = rt;
+                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply();
+                RenderTexture.active = null;
+                File.WriteAllBytes(Path.Combine(salida, "PACK_" + Path.GetFileNameWithoutExtension(ruta) + ".png"), tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                Object.DestroyImmediate(go);
+            }
         File.WriteAllText(Path.Combine(salida, "informe.txt"), informe.ToString());
         Debug.Log("[MODELOS]\n" + informe);
     }

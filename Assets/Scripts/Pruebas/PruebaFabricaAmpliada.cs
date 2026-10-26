@@ -95,6 +95,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         int canvasIniciales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
         Check(GameObject.Find("HUD_Juego") != null, "El HUD de juego existe (" + canvasIniciales + " canvas en escena)");
         ComprobarModelosEnemigos();
+        ComprobarObjetosClave();
         SetEnemigosActivos(false);
 
         // ---------------- Aspecto de R-01: estilos y visor
@@ -383,7 +384,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(registro.Recogidos == 3, "Componente secreto 3 (plataforma alta) recogido (" + registro.Recogidos + ")");
 
         // Dron de calderas activo de nuevo tras reiniciar al jugador (sin duplicados).
-        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 6, "Hay exactamente 6 enemigos patrulla (3 drones y 3 centinelas)");
+        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 7, "Hay exactamente 7 enemigos patrulla (4 drones y 3 centinelas)");
 
         yield return ZonasNuevas(registro);
 
@@ -455,9 +456,34 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(Por<Checkpoint>("PuntoControl_Exterior").Activado, "Punto de control del sector exterior activado");
         Check(Camino(new Vector3(20, 0, 134), new Vector3(40, 0, 188.5f)), "Hay camino transitable del portón a la salida norte");
         Check(Por<EnemigoPatrulla>("Centinela_Exterior").GetComponent<NavMeshAgent>().isOnNavMesh, "El centinela exterior está sobre el NavMesh");
-        Tp(new Vector3(40, 1.1f, 188.2f)); yield return Esperar(0.1f);
-        yield return Mantener(1.5f, Key.W);
+        // ---------------- Portón de la salida norte: cerrado hasta llegar con la evacuación activa
+        SetEnemigosActivos(false);
+        var torretaSalida = Por<TorretaElectrica>("Torreta_Exterior");
+        Check(torretaSalida != null, "Hay una torreta defendiendo el sector exterior");
+        if (torretaSalida != null) torretaSalida.enabled = false;
+        var portonSalida = Por<CompuertaDeslizante>("Porton_Salida");
+        var salidaFinal = FindAnyObjectByType<SalidaFinal>();
+        Check(portonSalida != null && !portonSalida.Abierta && salidaFinal != null && salidaFinal.EstadoActual == SalidaFinal.Estado.Cerrada,
+              "El portón de la salida norte empieza cerrado");
+        salud.Curar(5);
+        var cajaPorton = portonSalida.GetComponent<BoxCollider>();
+        Check(cajaPorton != null && cajaPorton.enabled && !cajaPorton.isTrigger && cajaPorton.bounds.size.x >= 6.9f && cajaPorton.bounds.min.y < 0.2f
+              && cajaPorton.bounds.max.y > 5f && FindAnyObjectByType<ExitTrigger>().transform.position.z > cajaPorton.bounds.max.z,
+              "El portón cerrado tapa todo el hueco y la salida (ExitTrigger) queda detrás");
+        Tp(new Vector3(40, 1.1f, 185f)); yield return Esperar(0.2f);
+        t0 = Time.time; bool vioConcedido = false;
+        while (Time.time - t0 < 8f && salidaFinal.EstadoActual != SalidaFinal.Estado.Abierta)
+        {
+            vioConcedido |= salidaFinal.EstadoActual == SalidaFinal.Estado.Concedido;
+            yield return null;
+        }
+        Check(vioConcedido && salidaFinal.EstadoActual == SalidaFinal.Estado.Abierta && portonSalida.Abierta,
+              "Al llegar con la evacuación activa: acceso concedido y el portón se abre solo (" + salidaFinal.EstadoActual + ")");
+        Check(victorias == 0, "La victoria no llega hasta cruzar el portón");
+        yield return Mantener(2.5f, Key.W);
         Check(victorias == 1 && om.EstaCompletado("escapar"), "Cruzar la salida norte da la victoria");
+        yield return Mantener(1f, Key.S); yield return Mantener(1.2f, Key.W);
+        Check(victorias == 1, "La victoria se dispara una sola vez (" + victorias + ")");
         ExitTrigger.NivelCompletado -= contar;
         var panel = GameObject.Find("PantallaVictoria");
         Check(panel != null && panel.activeInHierarchy, "Pantalla de victoria visible");
@@ -472,7 +498,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(Vector3.Distance(p.transform.position, spawn) < 0.3f && !om.EstaCompletado("explorar"), "R reinicia el nivel desde el principio");
         int canvasFinales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
         Check(canvasFinales == canvasIniciales, "Tras reiniciar no se duplican las interfaces (" + canvasIniciales + " -> " + canvasFinales + ")");
-        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 6, "Tras reiniciar no se duplican los enemigos");
+        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 7, "Tras reiniciar no se duplican los enemigos");
 
         // ---------------- Caída fuera del mapa
         Tp(new Vector3(0, 2f, -150f));
@@ -495,6 +521,21 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         var musicaMenu = FindAnyObjectByType<ReproductorMusica>();
         Check(musicaMenu != null && musicaMenu.PistaActual == MusicaProcedural.Pista.Menu && musicaMenu.FuenteActiva.isPlaying, "En el menú suena su música");
         Check(FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() != null, "El menú tiene EventSystem para los clics");
+        // Cada botón del menú rediseñado abre su panel (Salir no se pulsa: cerraría el editor) y Esc vuelve.
+        int botonesOk = 0;
+        foreach (var (boton, panelEsperado) in new[] { ("Boton_ESTILO DE R-01", "estilo"), ("Boton_OPCIONES", "opciones"), ("Boton_CONTROLES", "controles"), ("Boton_CRÉDITOS", "creditos") })
+        {
+            var botonMenu = GameObject.Find(boton);
+            if (botonMenu == null) continue;
+            botonMenu.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            bool abre = menu.PanelActual == panelEsperado;
+            yield return Pulsar(Key.Escape);
+            if (abre && menu.PanelActual == "principal") botonesOk++;
+        }
+        Check(botonesOk == 4 && GameObject.Find("Boton_JUGAR") != null && GameObject.Find("Boton_SALIR") != null,
+              "Los botones del menú abren su panel y Esc vuelve al principal (" + botonesOk + "/4)");
+        var sel = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
+        Check(sel != null && sel.name == "Boton_JUGAR", "Con teclado, la selección parte de JUGAR");
         int estiloPrevio = Ajustes.Estilo;
         var aparienciaMenu = FindAnyObjectByType<AparienciaRobot>();
         menu.CambiarEstilo(1);
@@ -582,6 +623,25 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         salud.Curar(5);
     }
 
+    /// <summary>El interruptor y los objetos de misión tienen su aspecto nuevo sin perder sus piezas funcionales.</summary>
+    void ComprobarObjetosClave()
+    {
+        var interruptor = GameObject.Find("Interruptor");
+        var ps = interruptor != null ? interruptor.GetComponent<PulseSwitch>() : null;
+        var col = interruptor != null ? interruptor.GetComponent<BoxCollider>() : null;
+        Check(ps != null && col != null && col.enabled && !col.isTrigger && interruptor.transform.Find("Modulo_Energia") != null
+              && interruptor.GetComponent<IndicadorInterruptor>() != null && !interruptor.GetComponent<MeshRenderer>().enabled,
+              "El interruptor conserva PulseSwitch y su collider, con el módulo de energía en lugar del cubo");
+        Recogible tarjeta = null;
+        foreach (var r in FindObjectsByType<Recogible>(FindObjectsSortMode.None)) if (r.Tipo == Recogible.TipoRecogible.Tarjeta) tarjeta = r;
+        Check(tarjeta != null && tarjeta.GetComponentInChildren<Light>() != null && tarjeta.transform.Find("Haz") != null
+              && tarjeta.GetComponentsInChildren<Renderer>().Length >= 6, "La tarjeta de acceso es una credencial con marco luminoso, haz y luz");
+        int baterias = 0, conLuz = 0;
+        foreach (var r in FindObjectsByType<Recogible>(FindObjectsSortMode.None))
+            if (r.Tipo == Recogible.TipoRecogible.Bateria) { baterias++; if (r.GetComponentInChildren<Light>() != null) conLuz++; }
+        Check(baterias > 0 && conLuz == baterias, "Las baterías tienen su célula verde y luz (" + conLuz + "/" + baterias + ")");
+    }
+
     /// <summary>Cada familia de enemigos usa su modelo y se ve a escala razonable.</summary>
     void ComprobarModelosEnemigos()
     {
@@ -603,7 +663,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         int torretas = 0;
         foreach (var t in FindObjectsByType<TorretaElectrica>(FindObjectsSortMode.None))
             if (t.transform.Find("Modelo_Torreta") != null && t.GetComponentInChildren<VisualTorreta>() != null) torretas++;
-        Check(torretas == 4, "Las 4 torretas usan el modelo nuevo (" + torretas + ")");
+        Check(torretas == 5, "Las 5 torretas usan el modelo nuevo (" + torretas + ")");
     }
 
     bool Camino(Vector3 a, Vector3 b)
@@ -623,11 +683,11 @@ public class PruebaFabricaAmpliada : MonoBehaviour
             else if (e.GetComponent<ModeloEnemigoAnimado>() != null) centinelas++;
             if (e.GetComponent<NavMeshAgent>().isOnNavMesh) enNav++;
         }
-        Check(drones == 3 && centinelas == 3, "Drones y centinelas tienen su diseño visual (" + drones + " drones, " + centinelas + " centinelas)");
+        Check(drones == 4 && centinelas == 3, "Drones y centinelas tienen su diseño visual (" + drones + " drones, " + centinelas + " centinelas)");
         Check(enNav == enemigos.Length, "Todos los enemigos están sobre el NavMesh (" + enNav + "/" + enemigos.Length + ")");
         var torretas = FindObjectsByType<TorretaElectrica>(FindObjectsSortMode.None);
         int visTor = 0; foreach (var t in torretas) if (t.GetComponent<VisualTorreta>() != null) visTor++;
-        Check(torretas.Length == 4 && visTor == 4, "Hay 4 torretas con diseño visual (" + visTor + "/" + torretas.Length + ")");
+        Check(torretas.Length == 5 && visTor == 5, "Hay 5 torretas con diseño visual (" + visTor + "/" + torretas.Length + ")");
         int colVisual = 0;
         foreach (var e in enemigos) foreach (var c in e.transform.Find("Visual").GetComponentsInChildren<Collider>()) if (c.enabled) colVisual++;
         Check(colVisual == 0, "La geometría visual de los enemigos no tiene colliders (" + colVisual + ")");

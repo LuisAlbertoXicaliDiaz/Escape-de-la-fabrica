@@ -110,6 +110,57 @@ public static class EjecutarPruebas
         Debug.Log("[CAPTURAS] Guardadas en " + salida);
     }
     /// <summary>
+    /// Capturas de los objetos de misión, el interruptor, la etapa final, el portón de salida y el complejo
+    /// industrial, con postprocesado. Se guardan en Logs/CapturasFinal.
+    /// </summary>
+    public static void CapturasFinal()
+    {
+        string salida = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "CapturasFinal");
+        Directory.CreateDirectory(salida);
+        EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.Escena);
+        var rt = new RenderTexture(1600, 900, 24) { hideFlags = HideFlags.DontSave };
+        var cam = new GameObject("CamCaptura").AddComponent<Camera>();
+        cam.fieldOfView = 60; cam.farClipPlane = 1500; cam.nearClipPlane = 0.05f;
+        cam.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+        cam.targetTexture = rt;
+        void Foto(string nombre, Vector3 pos, Vector3 mirar)
+        {
+            cam.transform.position = pos; cam.transform.LookAt(mirar);
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply();
+            RenderTexture.active = null;
+            File.WriteAllBytes(Path.Combine(salida, nombre + ".png"), tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+        }
+        Foto("01_interruptor", new Vector3(-9.5f, 2.2f, 55.5f), new Vector3(-13, 0.6f, 58));
+        Foto("02_tarjeta_cerca", new Vector3(-41.5f, 2.3f, 52.5f), new Vector3(-44, 1.5f, 55));
+        Foto("03_tarjeta_lejos", new Vector3(-24, 3f, 40), new Vector3(-44, 1.5f, 55));
+        Foto("04_bateria", new Vector3(-28.5f, 1.8f, 36), new Vector3(-31, 1f, 38));
+        Foto("05_etapa_final_entrada", new Vector3(20, 4f, 133), new Vector3(30, 2f, 165));
+        Foto("06_etapa_final_medio", new Vector3(5, 4f, 150), new Vector3(45, 2f, 175));
+        Foto("07_porton_salida", new Vector3(40, 3f, 176), new Vector3(40, 4f, 191));
+        Foto("08_vista_desde_salida", new Vector3(40, 3f, 186), new Vector3(30, 8f, 240));
+        Foto("09_complejo_este", new Vector3(104, 26f, 60), new Vector3(150, 8f, 80));
+        Foto("10_complejo_oeste", new Vector3(-54, 26f, 140), new Vector3(-145, 8f, 150));
+        Foto("11_complejo_sur", new Vector3(10, 26f, -38), new Vector3(35, 6f, -88));
+        Foto("14_tarjeta_pasillo", new Vector3(-31, 2.5f, 54), new Vector3(-44, 1.6f, 55));
+        Foto("12_fabrica_moderna_norte", new Vector3(80, 10f, 195), new Vector3(110, 5f, 228));
+        // Portón abierto: se simula la apertura moviendo la compuerta a su posición final.
+        var porton = GameObject.Find("Porton_Salida");
+        if (porton != null)
+        {
+            porton.transform.position += Vector3.up * 6.06f;
+            Foto("13_porton_abierto", new Vector3(40, 3f, 182), new Vector3(40, 3f, 200));
+        }
+        cam.orthographic = true; cam.orthographicSize = 190; cam.aspect = 1600f / 900f;
+        cam.transform.SetPositionAndRotation(new Vector3(20, 300, 90), Quaternion.Euler(90, 0, 0));
+        Foto("00_planta_complejo", new Vector3(20, 300, 90), new Vector3(20, 0, 90.01f));
+        Debug.Log("[CAPTURAS] Guardadas en " + salida);
+    }
+
+    /// <summary>
     /// Capturas con postprocesado del cielo, la iluminación, el menú principal (con su interfaz) y el menú de pausa.
     /// Las interfaces se construyen invocando su Awake y se dibujan sobre la cámara de captura.
     /// </summary>

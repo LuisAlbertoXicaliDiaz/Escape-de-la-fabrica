@@ -75,6 +75,7 @@ public static partial class ConstructorFabricaAmpliada
         ConstruirExpansion(nivel);
         Decorar(nivel);
         ConstruirExteriorAmpliado(C.Grupo(nivel, "Horizonte"));
+        ConstruirComplejoIndustrial(C.Grupo(nivel, "Complejo_Industrial"));
         AjustarPostes(nivel);
 
         HornearNavMesh(escena, nivel);
@@ -615,6 +616,7 @@ public static partial class ConstructorFabricaAmpliada
         Set(activador, "mensaje", "Energía restaurada: el interruptor de seguridad vuelve a funcionar");
         var luzInterruptor = GameObject.Find("Luz_Interruptor");
         if (luzInterruptor != null) Set(activador, "indicador", luzInterruptor.GetComponent<Light>());
+        VestirInterruptor(escena);
 
         var observador = gestor.AddComponent<ObjetivoPuertaAbierta>();
         Set(observador, "puerta", C.Raiz(escena, "Puerta").GetComponent<PulseDoor>());
@@ -628,7 +630,7 @@ public static partial class ConstructorFabricaAmpliada
         // La salida pasa al portón norte del sector exterior.
         var salida = C.Raiz(escena, "Exit");
         salida.transform.position = SalidaExterior;
-        salida.transform.localScale = new Vector3(7f, 5f, 1.2f);
+        salida.transform.localScale = new Vector3(7f, 5f, 2f); // detrás del portón animado (SalidaFinal)
 
         ConectarExpansion(escena);
     }
@@ -757,11 +759,10 @@ public static partial class ConstructorFabricaAmpliada
                 Esfera(raiz.transform, "Brillo", Vector3.zero, 0.25f, matAmbar);
                 break;
             case global::Recogible.TipoRecogible.Bateria:
-                SinColliders(C.Colocar(C.Prop("Container_Small_Cylinder"), raiz.transform, 0, pos, new Vector3(0.5f, 0.5f, 0.5f), "Visual", 0.4f));
-                Caja(raiz.transform, "Carga", pos + Vector3.up * 0.33f, new Vector3(0.3f, 0.06f, 0.3f), 0, matVerde);
+                VisualBateria(raiz.transform, pos);
                 break;
             case global::Recogible.TipoRecogible.Tarjeta:
-                Caja(raiz.transform, "Tarjeta", pos, new Vector3(0.55f, 0.04f, 0.35f), 0, matCian);
+                VisualTarjeta(raiz.transform, pos);
                 break;
             case global::Recogible.TipoRecogible.Registro:
                 Caja(raiz.transform, "Terminal", pos, new Vector3(0.6f, 0.4f, 0.06f), 0, matCian);

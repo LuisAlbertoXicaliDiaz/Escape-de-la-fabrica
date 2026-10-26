@@ -20,11 +20,21 @@ public static partial class ConstructorFabricaAmpliada
     internal const string ModeloCentinela = RutaQuaternius + "Modelos/Enemy_Trilobite.fbx";
     internal const string ModeloTorreta = RutaKenney + "Modelos/turret_double.fbx";
 
-    internal static Material matQuaternius, matQuaterniusGrande;
+    internal static Material matQuaternius, matQuaterniusGrande, matPropsQ1, matPropsQ2;
 
     internal static void PrepararModelosEnemigos()
     {
         CrearCarpeta(CarpetaEnemigos);
+        foreach (var ruta in new[] { RutaQuaternius + "Modelos/Prop_KeyCard.fbx", RutaQuaternius + "Modelos/Prop_HealthPack_Tube.fbx" })
+        {
+            var imp = (ModelImporter)AssetImporter.GetAtPath(ruta);
+            if (imp != null && imp.materialImportMode != ModelImporterMaterialImportMode.None)
+            {
+                imp.materialImportMode = ModelImporterMaterialImportMode.None;
+                imp.importAnimation = false;
+                imp.SaveAndReimport();
+            }
+        }
         foreach (var ruta in new[] { ModeloDron, ModeloCentinela, RutaQuaternius + "Modelos/Enemy_QuadShell.fbx" })
         {
             var imp = (ModelImporter)AssetImporter.GetAtPath(ruta);
@@ -39,6 +49,9 @@ public static partial class ConstructorFabricaAmpliada
         }
         matQuaternius = MaterialQuaternius("T_Enemies", "Enemigo_Quaternius");
         matQuaterniusGrande = MaterialQuaternius("T_Enemies_Large", "Enemigo_Quaternius_Grande");
+        // Objetos de misión (tarjeta y baterías): mismo kit, otras texturas.
+        matPropsQ1 = MaterialQuaternius("T_Props_Batch1", "Objeto_Quaternius_1");
+        matPropsQ2 = MaterialQuaternius("T_Props_Batch2", "Objeto_Quaternius_2");
     }
 
     static Material MaterialQuaternius(string prefijo, string nombre)
@@ -88,7 +101,8 @@ public static partial class ConstructorFabricaAmpliada
         m.EnableKeyword("_OCCLUSIONMAP");
         // El mapa emisivo del kit es magenta: se pasa a gris para que el color lo decida el estado del enemigo.
         string rutaEmision = CarpetaEnemigos + "/" + prefijo + "_EmisionGris.png";
-        if (AssetDatabase.LoadAssetAtPath<Texture2D>(rutaEmision) == null)
+        bool conEmision = File.Exists(tex + "_Emissive.png");
+        if (conEmision && AssetDatabase.LoadAssetAtPath<Texture2D>(rutaEmision) == null)
         {
             var origen = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             origen.LoadImage(File.ReadAllBytes(tex + "_Emissive.png"));
@@ -101,9 +115,18 @@ public static partial class ConstructorFabricaAmpliada
             Guardar(rutaEmision, px, origen.width, origen.height);
             Object.DestroyImmediate(origen);
         }
-        m.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(rutaEmision));
-        m.SetColor("_EmissionColor", PintorEmisivo.Cian * 2.5f);
-        m.EnableKeyword("_EMISSION");
+        if (conEmision)
+        {
+            m.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(rutaEmision));
+            m.SetColor("_EmissionColor", PintorEmisivo.Cian * 2.5f);
+            m.EnableKeyword("_EMISSION");
+        }
+        else
+        {
+            m.SetTexture("_EmissionMap", null);
+            m.SetColor("_EmissionColor", Color.black);
+            m.DisableKeyword("_EMISSION");
+        }
         m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         EditorUtility.SetDirty(m);
         return m;

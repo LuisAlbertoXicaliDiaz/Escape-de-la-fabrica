@@ -125,3 +125,71 @@ y radio 4 m, 11 puntos de control.
 - Partida manual (sensación de dificultad, legibilidad de los avisos a velocidad real).
 - FPS en una compilación.
 - Aspecto de las animaciones en movimiento: las capturas son estáticas.
+
+---
+
+# Escenario, objetos de misión y salida final (26/10/2026)
+
+## Modelos de terceros añadidos (todos CC0, sin atribución obligatoria)
+
+| Uso | Modelo | Autor / origen | Ubicación en `Assets/` |
+|---|---|---|---|
+| Tarjeta de acceso | `Prop_KeyCard` (texturas `T_Props_Batch1`) | Quaternius, Sci-Fi Essentials Kit (OpenGameArt) | `Terceros/Quaternius_SciFiEssentials/` |
+| Baterías | `Prop_HealthPack_Tube` (texturas `T_Props_Batch2`) | Quaternius, ídem | ídem |
+| Módulo de energía del interruptor | `machine_generator` | Kenney, Space Kit | `Terceros/Kenney_SpaceKit/Modelos/` |
+| Etapa final y complejo exterior | `machine_generatorLarge`, `structure_detailed`, `satelliteDish_large`, `hangar_largeA/B`, `hangar_roundA`, `chimney_detailed`, `pipe_straight`, `pipe_supportHigh`, `monorail_trackStraight`, `monorail_trackSupport`, `monorail_trainCargo` | Kenney, Space Kit | ídem |
+
+Del **Industrial Zone Modular Pack** (ya en el proyecto) se usan por primera vez el *Factory Set* (naves modernas de
+paneles blancos con remate rojo y anexo de entrada, como en la referencia) y el *Hangar Concrete* (naves de hormigón).
+Los colores planos de Kenney se sustituyen por los materiales industriales del proyecto (acero, metal oscuro, goma,
+amarillo de seguridad); las texturas de Quaternius se convierten a URP igual que las de los enemigos.
+
+## Cambios
+
+- **Interruptor (el "cubo")**: era el `Interruptor` heredado de SampleScene (cubo con `PulseSwitch`). Se conserva el
+  objeto, su `BoxCollider`, `PulseSwitch` y `ActivadorPorObjetivo`; solo se oculta la malla del cubo y se añade un
+  módulo de energía con zócalo, barra y piloto de estado (`IndicadorInterruptor`: rojo sin energía, ámbar listo,
+  cian activado) y un aro de suelo.
+- **Tarjeta de acceso**: credencial con cordón, ligeramente inclinada, marco holográfico cian, proyector en el suelo,
+  haz vertical translúcido visible a distancia y luz suave. Mismo `Recogible`, trigger y objetivo.
+- **Baterías**: célula verde con aro y luz verde. Colores por tipo: cian = misión (tarjeta), verde = curación,
+  ámbar = componente secreto, rojo/ámbar/cian = estado de mecanismos.
+- **Etapa final** (sector exterior):
+  - Preparación junto al portón del muelle: registro 07 con la explicación de la salida, batería y cobertura.
+  - Enfrentamiento: torreta en la plataforma de 2 m, dron nuevo patrullando el patio este, centinela en el camino central, punto de control intermedio a cubierto y otra batería.
+  - Maquinaria, andamios y antena dan alturas y cobertura; luces de guía.
+- **Salida norte**: portón industrial (mismo sistema `CompuertaDeslizante` que el resto) con balizas giratorias, pantallas, franjas de peligro y cartel de neón "SALIDA". `SalidaFinal` lo mantiene cerrado hasta que R-01 llega a la zona de acceso con la evacuación activa. La secuencia es:
+  1. Acceso concedido, con mensaje y sonido.
+  2. Las balizas pasan a verde.
+  3. Suena la sirena, sale vapor con chispas y el portón sube en 3.5 s.
+
+  El `ExitTrigger` original se movió detrás del portón y sigue disparando la victoria una sola vez.
+- **Complejo industrial**: naves de hormigón, naves modernas, anexos, hangares, chimeneas, torres de andamio, antenas, una tubería elevada y un monorraíl de carga con tren, repartidos al norte, este, oeste y sur fuera de la zona jugable. No tienen colliders ni proyectan sombras (son 248 renderers).
+- **Menú principal**: solo se cambió `MenuPrincipal.cs` (la escena no se regeneró, se conservan sus ajustes manuales):
+  - Panel de cristal con línea de escaneo, cabecera con icono y título en dos tonos.
+  - Botones numerados con estados animados (`BotonMenuAnimado`: normal, resaltado con ratón o teclado, pulsado).
+  - Ficha de R-01, versión y marcas de esquina.
+  - Anillo luminoso y foco sobre el robot.
+
+## Pared que bloquea el paso
+
+Búsqueda automática (`PruebaPasos`, argumento `-pruebaPasos`):
+
+- Se mueve el CharacterController real de R-01 por los 23 marcos y huecos del nivel en ambos sentidos: solo bloquean la puerta de seguridad (se abre con el interruptor y el pulso) y los tablones de la sala secreta (tiene su propio hueco), ambos por diseño.
+- Se barre todo el suelo: 89 706 tramos donde el NavMesh deja ir en línea recta. Lo que bloquea son barreras bajas para saltar, depósitos demasiado bajos para pasar por debajo, enemigos y bordes de escaleras. No apareció ningún muro en un paso previsto.
+
+**Pendiente:** el usuario debe indicar la posición exacta del muro que encontró (coordenadas de R-01 en el Inspector o captura de la vista Scene), porque la búsqueda automática no lo reproduce.
+
+## Pruebas (26/10/2026, modo batch)
+
+| Prueba | Resultado |
+|---|---|
+| `PruebaFabricaAmpliada` | **181/181**, sin errores en consola ([resultado](Evidencias/Final/prueba_fabrica_resultado.txt)) |
+| Nuevas | Interruptor con collider y lógica intactos; tarjeta y baterías con su aspecto; 7 enemigos y 5 torretas; el dron exterior ataca en toda su ruta; portón cerrado que tapa el hueco con la salida detrás; acceso concedido y apertura automática; victoria al cruzar y una sola vez; botones del menú y selección por teclado |
+| Recorrido de pasos | [prueba_pasos.txt](Evidencias/Final/prueba_pasos.txt) |
+| Idempotencia | 2087 objetos, 7 enemigos, 5 torretas, 12 puntos de control en dos construcciones seguidas |
+| Materiales rosas | 0 |
+| Escena | 1516 renderers (antes 1153), 113 luces (antes 94), 1 con sombras |
+| Capturas | `Evidencias/Final/` |
+
+**No comprobado:** partida manual, FPS reales en la laptop, sonido de la secuencia final y aspecto en movimiento.

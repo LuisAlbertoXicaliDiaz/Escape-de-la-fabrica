@@ -19,7 +19,7 @@ using C = ConstructorSalaMantenimiento;
 /// </summary>
 public static partial class ConstructorFabricaAmpliada
 {
-    static readonly Vector3 SalidaExterior = new Vector3(40, 2.5f, 190.9f);
+    static readonly Vector3 SalidaExterior = new Vector3(40, 2.5f, 193f);
 
     static Material matNaranja;
     static NodoEnergia[] generadores;
@@ -44,6 +44,7 @@ public static partial class ConstructorFabricaAmpliada
         ConstruirFundicion(C.Grupo(nivel, "Expansion_Fundicion"));
         ConstruirCentroSeguridad(C.Grupo(nivel, "Expansion_CentroSeguridad"));
         ConstruirSectorExterior(C.Grupo(nivel, "Expansion_SectorExterior"));
+        EtapaFinal(C.Grupo(nivel, "Expansion_EtapaFinal"));
     }
 
     // =====================================================================
@@ -351,6 +352,7 @@ public static partial class ConstructorFabricaAmpliada
         Dron(g, "Dron_Automatizado", new Vector3(-19.2f, 0, -20), patrullaAutomatizado);
         Centinela(g, "Centinela_Generadores", new Vector3(64, 0, 62), patrullaGeneradores);
         Centinela(g, "Centinela_Exterior", new Vector3(20, 0, 160), patrullaExterior);
+        Dron(g, "Dron_Exterior", new Vector3(50, 0, 150), patrullaDronExterior);
     }
 
     static void ConectarExpansion(Scene escena)
