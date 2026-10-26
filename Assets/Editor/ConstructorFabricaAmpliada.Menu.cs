@@ -162,7 +162,7 @@ public static partial class ConstructorFabricaAmpliada
     /// <summary>Deja las escenas del juego en orden: menú, nivel ampliado, sala de mantenimiento y SampleScene.</summary>
     internal static void OrdenarBuildSettings()
     {
-        string[] orden = { EscenaMenu, Escena, "Assets/Scenes/Nivel_SalaMantenimiento.unity", "Assets/Scenes/SampleScene.unity" };
+        string[] orden = { EscenaMenu, Escena, EscenaNucleo, "Assets/Scenes/Nivel_SalaMantenimiento.unity", "Assets/Scenes/SampleScene.unity" };
         var actuales = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
         var nueva = new List<EditorBuildSettingsScene>();
         foreach (var ruta in orden)

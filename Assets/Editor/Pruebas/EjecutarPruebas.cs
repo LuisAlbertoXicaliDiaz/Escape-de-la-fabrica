@@ -16,6 +16,39 @@ using UnityEngine.Rendering.Universal;
 /// </summary>
 public static class EjecutarPruebas
 {
+    /// <summary>Construye el nivel 2 dos veces y compara recuentos; también busca materiales rosas o vacíos.</summary>
+    public static void IdempotenciaNucleo()
+    {
+        string Contar()
+        {
+            EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.EscenaNucleo);
+            int rosas = 0;
+            foreach (var r in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                foreach (var m in r.sharedMaterials)
+                    if (!(r is ParticleSystemRenderer) && (m == null || m.shader == null || m.shader.name == "Hidden/InternalErrorShader")) rosas++;
+            return "objetos=" + Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Length
+                 + " enemigos=" + Object.FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length
+                 + " torretas=" + Object.FindObjectsByType<TorretaElectrica>(FindObjectsSortMode.None).Length
+                 + " jefes=" + Object.FindObjectsByType<GuardianJefe>(FindObjectsSortMode.None).Length
+                 + " checkpoints=" + Object.FindObjectsByType<Checkpoint>(FindObjectsSortMode.None).Length
+                 + " renderers=" + Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Length
+                 + " luces=" + Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Length
+                 + " materialesRosas=" + rosas;
+        }
+        ConstructorFabricaAmpliada.ConstruirNucleo();
+        string primera = Contar();
+        ConstructorFabricaAmpliada.ConstruirNucleo();
+        string segunda = Contar();
+        Debug.Log("[IDEMPOTENCIA] primera: " + primera + " | segunda: " + segunda + " | " + (primera == segunda ? "IGUALES" : "DIFERENTES"));
+    }
+
+    /// <summary>Prueba del nivel 2: Unity.exe -batchmode -projectPath . -executeMethod EjecutarPruebas.PruebaNucleo -pruebaNucleo</summary>
+    public static void PruebaNucleo()
+    {
+        EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.EscenaNucleo);
+        EditorApplication.delayCall += () => EditorApplication.EnterPlaymode();
+    }
+
     public static void PruebaJugabilidad()
     {
         EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.Escena);
@@ -109,6 +142,40 @@ public static class EjecutarPruebas
         Object.DestroyImmediate(camGO);
         Debug.Log("[CAPTURAS] Guardadas en " + salida);
     }
+    /// <summary>Capturas del nivel 2 (Núcleo) en Logs/CapturasNucleo.</summary>
+    public static void CapturasNucleo()
+    {
+        string salida = Path.Combine(Directory.GetCurrentDirectory(), "Logs", "CapturasNucleo");
+        Directory.CreateDirectory(salida);
+        EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.EscenaNucleo);
+        var rt = new RenderTexture(1600, 900, 24) { hideFlags = HideFlags.DontSave };
+        var cam = new GameObject("CamCaptura").AddComponent<Camera>();
+        cam.fieldOfView = 60; cam.farClipPlane = 800; cam.nearClipPlane = 0.05f;
+        cam.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+        cam.targetTexture = rt;
+        void Foto(string nombre, Vector3 pos, Vector3 mirar)
+        {
+            cam.transform.position = pos; cam.transform.LookAt(mirar);
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply();
+            RenderTexture.active = null;
+            File.WriteAllBytes(Path.Combine(salida, nombre + ".png"), tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+        }
+        Foto("01_acceso", new Vector3(0, 3f, 2), new Vector3(0, 2f, 20));
+        Foto("02_refrigeracion", new Vector3(0, 4f, 22), new Vector3(0, 1.5f, 50));
+        Foto("03_condensador", new Vector3(-12, 3f, 30), new Vector3(-17, 2f, 34));
+        Foto("04_pasarelas", new Vector3(8, 4.5f, 63), new Vector3(-15, 2f, 95));
+        Foto("05_pasarela_salto", new Vector3(-19.5f, 4.5f, 80), new Vector3(-19.5f, 3f, 100));
+        Foto("06_llave", new Vector3(-15, 4.5f, 102), new Vector3(-19, 3.2f, 106));
+        Foto("07_camara_nucleo", new Vector3(0, 4.5f, 114), new Vector3(0, 2f, 150));
+        Foto("08_guardian", new Vector3(7, 3.5f, 145), new Vector3(0, 1.6f, 152));
+        Foto("09_consola_salida", new Vector3(10, 4f, 128), new Vector3(0, 2f, 160));
+        Debug.Log("[CAPTURAS] Guardadas en " + salida);
+    }
+
     /// <summary>
     /// Capturas de los objetos de misión, el interruptor, la etapa final, el portón de salida y el complejo
     /// industrial, con postprocesado. Se guardan en Logs/CapturasFinal.

@@ -21,6 +21,9 @@ public class VictoryScreen : MonoBehaviour
     [SerializeField] private string instrucciones = "Pulsa R para reiniciar el nivel";
     [SerializeField] private string instruccionesMenu = "M · volver al menú principal";
     [SerializeField] private string escenaMenu = "MenuPrincipal";
+    [Tooltip("Escena del siguiente nivel (vacío = no hay siguiente). Se abre con la tecla N.")]
+    [SerializeField] private string siguienteEscena = "";
+    [SerializeField] private string instruccionesSiguiente = "N · siguiente nivel";
 
     [Header("Colores")]
     [SerializeField] private Color colorFondo = new Color(0f, 0f, 0f, 0.75f);
@@ -60,6 +63,18 @@ public class VictoryScreen : MonoBehaviour
             Transicion.FundirYEjecutar(Recargar);
         else if (TeclaMenuPulsada() && Application.CanStreamedLevelBeLoaded(escenaMenu))
             Transicion.IrAEscena(escenaMenu);
+        else if (TeclaSiguientePulsada())
+            IrAlSiguiente();
+    }
+
+    /// <summary>True si hay un siguiente nivel configurado y está en Build Settings.</summary>
+    public bool HaySiguiente => !string.IsNullOrEmpty(siguienteEscena) && Application.CanStreamedLevelBeLoaded(siguienteEscena);
+
+    /// <summary>Carga el siguiente nivel con fundido (tecla N en la pantalla de victoria).</summary>
+    public void IrAlSiguiente()
+    {
+        if (!mostrada || !HaySiguiente || Transicion.EnCurso) return;
+        Transicion.IrAEscena(siguienteEscena);
     }
 
     /// <summary>Recarga la escena actual: todo vuelve a su estado inicial.</summary>
@@ -130,6 +145,8 @@ public class VictoryScreen : MonoBehaviour
         CrearTexto("Instrucciones", instrucciones, 40, colorInstrucciones, fuente, new Vector2(0f, -60f));
         if (Application.CanStreamedLevelBeLoaded(escenaMenu))
             CrearTexto("InstruccionesMenu", instruccionesMenu, 30, new Color(1f, 1f, 1f, 0.7f), fuente, new Vector2(0f, -130f));
+        if (HaySiguiente)
+            CrearTexto("InstruccionesSiguiente", instruccionesSiguiente, 40, new Color(0.3f, 0.9f, 1f, 1f), fuente, new Vector2(0f, -200f));
     }
 
     private void CrearTexto(string nombre, string contenido, int tamano, Color color, Font fuente, Vector2 posicion)
@@ -170,6 +187,18 @@ public class VictoryScreen : MonoBehaviour
         return teclado != null && teclado.rKey.wasPressedThisFrame;
 #elif ENABLE_LEGACY_INPUT_MANAGER
         return Input.GetKeyDown(KeyCode.R);
+#else
+        return false;
+#endif
+    }
+
+    private bool TeclaSiguientePulsada()
+    {
+#if ENABLE_INPUT_SYSTEM
+        Keyboard teclado = Keyboard.current;
+        return teclado != null && teclado.nKey.wasPressedThisFrame;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+        return Input.GetKeyDown(KeyCode.N);
 #else
         return false;
 #endif

@@ -157,7 +157,7 @@ public static class EstiloUI
         {
             { "W A S D", "Moverse" }, { "Shift", "Rodar en bola (sprint)" }, { "Espacio", "Saltar" },
             { "E", "Pulso eléctrico" }, { "F", "Interactuar" }, { "Ratón", "Girar la cámara" },
-            { "Esc / P", "Pausa" }, { "R", "Reiniciar tras ganar" },
+            { "Esc / P", "Pausa" }, { "R / N", "Al ganar: reiniciar / siguiente nivel" },
         };
         for (int i = 0; i < filas.GetLength(0); i++)
         {

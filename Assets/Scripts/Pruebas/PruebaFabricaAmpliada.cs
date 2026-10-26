@@ -487,6 +487,8 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         ExitTrigger.NivelCompletado -= contar;
         var panel = GameObject.Find("PantallaVictoria");
         Check(panel != null && panel.activeInHierarchy, "Pantalla de victoria visible");
+        var pantalla = FindAnyObjectByType<VictoryScreen>();
+        Check(pantalla.HaySiguiente && GameObject.Find("InstruccionesSiguiente") != null, "La victoria ofrece pasar al nivel 2 (tecla N)");
         yield return Pulsar(Key.Escape);
         Check(!MenuPausa.EnPausa, "Con la pantalla de victoria no se abre el menú de pausa");
 

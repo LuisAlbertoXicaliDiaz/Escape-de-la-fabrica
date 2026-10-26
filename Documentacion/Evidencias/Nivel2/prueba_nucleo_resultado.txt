@@ -1,0 +1,30 @@
+[PRUEBA] OK   R-01 aparece apoyado en el acceso de servicio: (0.00, 1.08, 5.00)
+[PRUEBA] OK   HUD muestra el primer objetivo: Reactiva los 3 condensadores de refrigeración con el pulso (E)   0/3
+[PRUEBA] OK   Hay menú de pausa y música
+[PRUEBA] OK   Nivel 2: 1 dron, 1 centinela, 2 torretas y GUARDIAN-01 (2/2)
+[PRUEBA] OK   Enemigos y jefe sobre el NavMesh
+[PRUEBA] OK   GUARDIAN-01 empieza dormido
+[PRUEBA] OK   Sin refrigeración la compuerta a las pasarelas no se abre
+[PRUEBA] OK   Los 3 condensadores restauran la refrigeración (3/3)
+[PRUEBA] OK   Con la refrigeración restaurada la compuerta se abre
+[PRUEBA] OK   Se pasa a las pasarelas del reactor: z=63.1
+[PRUEBA] OK   La pasarela elevada sostiene a R-01 (y=3.08)
+[PRUEBA] OK   Se salta el hueco entre tramos de la pasarela: (-19.50, 3.08, 91.25)
+[PRUEBA] OK   La llave del núcleo se recoge al final de la pasarela
+[PRUEBA] OK   Con la llave se abre la cámara del núcleo
+[PRUEBA] OK   Punto de control a la entrada de la cámara
+[PRUEBA] OK   Al entrar en la cámara GUARDIAN-01 despierta (Persecucion)
+[PRUEBA] OK   Suena la música de combate
+[PRUEBA] OK   El escudo absorbe el pulso fuera de la exposición (vida 6)
+[PRUEBA] OK   Tras caer, R-01 reaparece a la entrada y el jefe se reinicia dormido
+[PRUEBA] OK   Volver a entrar lo despierta de nuevo
+[PRUEBA] OK   Cada golpe se anuncia con el anillo de aviso (6 golpes)
+[PRUEBA] OK   Saliendo del anillo se esquiva el golpe en área
+[PRUEBA] OK   En la fase 2 lanza ráfagas de proyectiles (3)
+[PRUEBA] OK   El pulso en la exposición derrota a GUARDIAN-01
+[PRUEBA] OK   La compuerta de salida sigue cerrada hasta apagar el reactor
+[PRUEBA] OK   La consola apaga el reactor y abre la compuerta norte
+[PRUEBA] OK   Cruzar la compuerta norte da la victoria final
+[PRUEBA] OK   Pantalla de victoria final (sin siguiente nivel)
+[PRUEBA] OK   Sin errores ni excepciones en la consola durante la prueba (0)
+[PRUEBA] RESULTADO ok=29 fallos=0

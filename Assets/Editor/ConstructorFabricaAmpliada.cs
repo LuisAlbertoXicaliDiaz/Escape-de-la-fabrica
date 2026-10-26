@@ -549,8 +549,9 @@ public static partial class ConstructorFabricaAmpliada
         superficie.BuildNavMesh();
         foreach (var o in apagados) o.SetActive(true);
 
-        string carpeta = Path.Combine(Path.GetDirectoryName(Escena), Path.GetFileNameWithoutExtension(Escena)).Replace('\\', '/');
-        if (!AssetDatabase.IsValidFolder(carpeta)) AssetDatabase.CreateFolder(Path.GetDirectoryName(Escena).Replace('\\', '/'), Path.GetFileNameWithoutExtension(Escena));
+        string rutaEscena = escena.path; // cada nivel guarda su NavMesh junto a su escena
+        string carpeta = Path.Combine(Path.GetDirectoryName(rutaEscena), Path.GetFileNameWithoutExtension(rutaEscena)).Replace('\\', '/');
+        if (!AssetDatabase.IsValidFolder(carpeta)) AssetDatabase.CreateFolder(Path.GetDirectoryName(rutaEscena).Replace('\\', '/'), Path.GetFileNameWithoutExtension(rutaEscena));
         string ruta = carpeta + "/NavMesh_Nivel.asset";
         AssetDatabase.DeleteAsset(ruta);
         AssetDatabase.CreateAsset(superficie.navMeshData, ruta);
@@ -569,7 +570,8 @@ public static partial class ConstructorFabricaAmpliada
     // Sistemas: jugador, objetivos, HUD, interruptor y salida
     // =====================================================================
 
-    static void ConfigurarSistemas(Scene escena)
+    /// <summary>Componentes de R-01 comunes a los dos niveles: vida, interacción, sonido, animación y estilo.</summary>
+    static void ConfigurarJugador(Scene escena)
     {
         var jugador = C.Raiz(escena, "Player");
         jugador.AddComponent<PlayerHealth>();
@@ -588,6 +590,14 @@ public static partial class ConstructorFabricaAmpliada
             C.Informe.Add("Animación del robot conectada a " + animator.name + " (RobotFreeAnim desactivado en la escena).");
             ConfigurarAparienciaRobot(animator.gameObject);
         }
+    }
+
+    static void ConfigurarSistemas(Scene escena)
+    {
+        ConfigurarJugador(escena);
+        // Al ganar, la pantalla de victoria ofrece pasar al segundo nivel (el Núcleo).
+        var victoria = Object.FindAnyObjectByType<VictoryScreen>();
+        if (victoria != null) Set(victoria, "siguienteEscena", Path.GetFileNameWithoutExtension(EscenaNucleo));
 
         var gestor = C.Raiz(escena, "GestorNivel");
         var objetivos = gestor.AddComponent<ObjectiveManager>();

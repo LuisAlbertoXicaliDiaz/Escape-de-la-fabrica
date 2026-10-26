@@ -21,6 +21,16 @@ Los registros de mantenimiento repartidos por el mapa cuentan qué ocurrió en l
 | **Esc / P** | Menú de pausa (Esc también vuelve atrás en los submenús) |
 | **R** | Reiniciar el nivel tras la victoria |
 | **M** | Volver al menú principal tras la victoria |
+| **N** | Pasar al siguiente nivel tras la victoria |
+
+## 🗺️ Nivel 2: el Núcleo
+
+Al escapar por la salida norte, R-01 baja al núcleo, desde donde se controla la demolición de la fábrica:
+
+1. **Acceso de servicio**: registro con la historia.
+2. **Sala de refrigeración**: reactivar 3 condensadores con el pulso, entre chorros de vapor, placas electrificadas y un dron.
+3. **Pasarelas del reactor**: pasarela elevada con un salto, suelo electrificado por ciclos, dos torretas y un centinela. La llave del núcleo está al final de la pasarela.
+4. **Cámara del núcleo**: combate contra **GUARDIAN-01**. Persigue, anuncia su golpe con un anillo rojo en el suelo y, tras golpear, queda expuesto unos segundos: solo entonces el pulso le hace daño. A media vida entra en una segunda fase más rápida y lanza ráfagas esquivables. Al derrotarlo se apaga el reactor desde la consola y se escapa por la compuerta norte.
 
 ## 🗺️ Recorrido del nivel
 
@@ -87,7 +97,8 @@ Escenas incluidas:
 | Escena | Uso |
 |---|---|
 | `MenuPrincipal` | Menú de inicio (primera escena de la build) |
-| `Nivel_FabricaAmpliada` | Nivel completo |
+| `Nivel_FabricaAmpliada` | Nivel 1: la fábrica (escape hasta la salida norte) |
+| `Nivel_Nucleo` | Nivel 2: el núcleo de la fábrica y el jefe GUARDIAN-01 |
 | `Nivel_SalaMantenimiento` | Primera versión del nivel, como respaldo |
 | `SampleScene` | Prototipo original con las mecánicas básicas |
 
@@ -97,6 +108,7 @@ El nivel **no está colocado a mano**: lo generan scripts de editor a partir de 
 
 - Menú **Escape de la Fabrica > Construir Fábrica Ampliada**: regenera `Nivel_FabricaAmpliada`.
 - Menú **Escape de la Fabrica > Construir Menú Principal**: regenera `MenuPrincipal`.
+- Menú **Escape de la Fabrica > Construir Nivel 2 (Núcleo)**: regenera `Nivel_Nucleo`.
 - Menú **Escape de la Fabrica > Construir Sala de Mantenimiento**: regenera la versión anterior.
 
 > ⚠️ Al reconstruir se pierden los cambios hechos a mano en la escena. Para modificar el nivel de forma permanente, edita los constructores en `Assets/Editor/`.
