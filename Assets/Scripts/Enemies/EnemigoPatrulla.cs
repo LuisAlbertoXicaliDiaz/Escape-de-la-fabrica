@@ -8,12 +8,18 @@ using UnityEngine.AI;
 /// Patrulla -> (ve a R-01) Alerta -> Persecución -> (lo pierde) Investigación de la última
 /// posición conocida -> Patrulla. El pulso eléctrico cercano lo aturde unos segundos y después
 /// queda inmune un tiempo, así que no se puede neutralizar indefinidamente.
+///
+/// Los ataques se anuncian: al llegar a distancia, el enemigo se detiene y se prepara (luz blanca
+/// parpadeante y aviso sonoro) durante "preparacionAtaque" segundos; después embiste hacia donde estaba
+/// R-01 al empezar la preparación. Si R-01 se ha apartado, salta o lo aturde con el pulso, el golpe falla.
+/// Solo un enemigo puede estar preparando un ataque a la vez, para que no se encadenen golpes inevitables.
+/// Con "radioPersecucion" > 0 el enemigo abandona la persecución si se aleja demasiado de su zona.
 /// </summary>
 [RequireComponent(typeof(NavMeshAgent))]
 [RequireComponent(typeof(VisionEnemigo))]
 public class EnemigoPatrulla : MonoBehaviour
 {
-    public enum Estado { Patrulla, Alerta, Persecucion, Investigacion, Aturdido }
+    public enum Estado { Patrulla, Alerta, Persecucion, Investigacion, Aturdido, Ataque }
 
     [Header("Patrulla")]
     [SerializeField] private Transform[] puntosPatrulla;
@@ -27,6 +33,12 @@ public class EnemigoPatrulla : MonoBehaviour
     [SerializeField] private int danio = 1;
     [SerializeField] private float alcanceAtaque = 1.9f;
     [SerializeField] private float pausaTrasAtaque = 1.5f;
+    [Tooltip("Segundos de aviso antes de golpear (el jugador puede esquivar o usar el pulso).")]
+    [SerializeField] private float preparacionAtaque = 0.5f;
+    [Tooltip("Distancia máxima de la embestida hacia el punto fijado al empezar la preparación.")]
+    [SerializeField] private float embestida = 1.2f;
+    [Tooltip("Distancia a su posición inicial a partir de la cual deja de perseguir (0 = sin límite).")]
+    [SerializeField] private float radioPersecucion = 0f;
 
     [Header("Pulso eléctrico")]
     [SerializeField] private float alcancePulso = 6f;
@@ -50,8 +62,16 @@ public class EnemigoPatrulla : MonoBehaviour
     private Vector3 posicionInicial;
     private Vector3 ultimaPosicionConocida;
     private int indicePunto;
-    private float tiempoEstado, esperaHasta, proximoAtaque, inmuneHasta, sinVerDesde;
+    private float tiempoEstado, esperaHasta, proximoAtaque, inmuneHasta, sinVerDesde, ignorarHasta;
     private bool partidaTerminada;
+    private Vector3 puntoAtaque;
+
+    /// <summary>Enemigo que está preparando un golpe (solo uno a la vez en todo el nivel).</summary>
+    private static EnemigoPatrulla atacando;
+
+    /// <summary>Número de golpes lanzados (acierten o no); lo usan las pruebas.</summary>
+    public int AtaquesLanzados { get; private set; }
+    public int AtaquesFallados { get; private set; }
 
     private void Awake()
     {
@@ -84,6 +104,7 @@ public class EnemigoPatrulla : MonoBehaviour
     {
         ElectricPulse.PulsoEmitido -= AlRecibirPulso;
         ExitTrigger.NivelCompletado -= AlTerminar;
+        if (atacando == this) atacando = null;
     }
 
     private void OnDestroy()
@@ -99,7 +120,8 @@ public class EnemigoPatrulla : MonoBehaviour
     {
         if (!agente.isOnNavMesh || partidaTerminada) return;
         tiempoEstado += Time.deltaTime;
-        ViendoJugador = EstadoActual != Estado.Aturdido && jugador != null && !jugador.Derrotado && vision.PuedeVer(jugador.transform);
+        ViendoJugador = EstadoActual != Estado.Aturdido && Time.time >= ignorarHasta
+                        && jugador != null && !jugador.Derrotado && vision.PuedeVer(jugador.transform);
 
         switch (EstadoActual)
         {
@@ -108,6 +130,7 @@ public class EnemigoPatrulla : MonoBehaviour
             case Estado.Persecucion: Perseguir(); break;
             case Estado.Investigacion: Investigar(); break;
             case Estado.Aturdido: Aturdido(); break;
+            case Estado.Ataque: Atacar(); break;
         }
     }
 
@@ -147,22 +170,57 @@ public class EnemigoPatrulla : MonoBehaviour
             if (sinVerDesde > 0.6f) { CambiarEstado(Estado.Investigacion); return; }
         }
 
+        // Correa: lejos de su zona abandona la persecución y vuelve (sin volver a fijarse en R-01 enseguida).
+        if (radioPersecucion > 0f && Vector3.Distance(transform.position, posicionInicial) > radioPersecucion)
+        {
+            ignorarHasta = Time.time + 2.5f;
+            CambiarEstado(Estado.Patrulla);
+            return;
+        }
+
         agente.SetDestination(ultimaPosicionConocida);
 
+        if (ViendoJugador && Time.time >= proximoAtaque && JugadorAlAlcance(alcanceAtaque)
+            && (atacando == null || atacando == this || !atacando.isActiveAndEnabled))
+        {
+            puntoAtaque = jugador.transform.position;
+            CambiarEstado(Estado.Ataque);
+        }
+    }
+
+    /// <summary>Preparación anunciada y embestida hacia el punto fijado.</summary>
+    private void Atacar()
+    {
+        MirarHacia(puntoAtaque);
+        if (foco != null) foco.enabled = Mathf.Repeat(tiempoEstado, 0.16f) < 0.1f;
+        if (tiempoEstado < preparacionAtaque) return;
+
+        Vector3 hacia = puntoAtaque - transform.position; hacia.y = 0f;
+        agente.Move(Vector3.ClampMagnitude(hacia, embestida));
+        AtaquesLanzados++;
+        bool acierta = JugadorAlAlcance(alcanceAtaque * 0.8f) && jugador.RecibirDanio(danio, transform.position);
+        if (acierta)
+        {
+            Sonidos.Reproducir(this, Sonidos.Descarga, 0.9f);
+            Destello.Crear(jugador.transform.position + Vector3.up * 0.5f, new Color(1f, 0.3f, 0.2f), 6f, 5f, 0.25f);
+            Vector3 d = jugador.transform.position - transform.position; d.y = 0f;
+            agente.Move(-d.normalized * 1.2f); // retrocede para no pegarse al jugador
+        }
+        else
+        {
+            AtaquesFallados++;
+            Sonidos.Reproducir(this, Sonidos.Golpe, 0.7f);
+        }
+        proximoAtaque = Time.time + pausaTrasAtaque;
+        CambiarEstado(Estado.Persecucion);
+    }
+
+    private bool JugadorAlAlcance(float alcance)
+    {
         Vector3 d = jugador.transform.position - transform.position;
         float vertical = Mathf.Abs(jugador.transform.position.y - (transform.position.y - alturaVuelo));
         d.y = 0f;
-        if (ViendoJugador && d.magnitude <= alcanceAtaque && vertical < 3f && Time.time >= proximoAtaque)
-        {
-            proximoAtaque = Time.time + pausaTrasAtaque;
-            if (jugador.RecibirDanio(danio, transform.position))
-            {
-                Sonidos.Reproducir(this, Sonidos.Descarga, 0.9f);
-                Destello.Crear(jugador.transform.position + Vector3.up * 0.5f, new Color(1f, 0.3f, 0.2f), 6f, 5f, 0.25f);
-            }
-            // Retrocede un momento tras el golpe para no pegarse al jugador.
-            agente.Move(-d.normalized * 1.2f);
-        }
+        return d.magnitude <= alcance && vertical < 3f;
     }
 
     private void Investigar()
@@ -187,10 +245,11 @@ public class EnemigoPatrulla : MonoBehaviour
 
     private void CambiarEstado(Estado nuevo)
     {
+        if (atacando == this && nuevo != Estado.Ataque) atacando = null;
         EstadoActual = nuevo;
         tiempoEstado = 0f;
         sinVerDesde = 0f;
-        agente.isStopped = nuevo == Estado.Alerta || nuevo == Estado.Aturdido;
+        agente.isStopped = nuevo == Estado.Alerta || nuevo == Estado.Aturdido || nuevo == Estado.Ataque;
         if (nuevo != Estado.Aturdido) agente.baseOffset = alturaVuelo;
 
         switch (nuevo)
@@ -218,6 +277,11 @@ public class EnemigoPatrulla : MonoBehaviour
                 agente.SetDestination(ultimaPosicionConocida);
                 Sonidos.Reproducir(this, Sonidos.Pitido, 0.6f);
                 Senal(new Color(1f, 0.75f, 0.1f), 4f);
+                break;
+            case Estado.Ataque:
+                atacando = this;
+                Sonidos.Reproducir(this, Sonidos.Aviso, 0.9f);
+                Senal(new Color(1f, 0.95f, 0.85f), 8f);
                 break;
             case Estado.Aturdido:
                 Sonidos.Reproducir(this, Sonidos.Descarga);

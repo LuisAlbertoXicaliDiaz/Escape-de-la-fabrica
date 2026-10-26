@@ -95,7 +95,16 @@ public static partial class ConstructorFabricaAmpliada
 
         var dron = Dron(C.Grupo(null, "Decorado_Dron"), "Dron_Menu", new Vector3(-0.6f, 2.3f, 1.8f), new Transform[0]);
         Object.DestroyImmediate(dron.GetComponent<VisualDron>());
+        Object.DestroyImmediate(dron.GetComponent<ModeloEnemigoAnimado>());
         Object.DestroyImmediate(dron.GetComponent<EnemigoPatrulla>());
+        var animDron = dron.GetComponentInChildren<Animation>();
+        if (animDron != null)
+        {
+            // Sin IA, el modelo reproduce en bucle su animación de mirar alrededor.
+            animDron.clip = animDron.GetClip("Rig|Look");
+            animDron.playAutomatically = true;
+            animDron.wrapMode = WrapMode.Loop;
+        }
         Object.DestroyImmediate(dron.GetComponent<VisionEnemigo>());
         Object.DestroyImmediate(dron.GetComponent<NavMeshAgent>());
         foreach (var col in dron.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(col);

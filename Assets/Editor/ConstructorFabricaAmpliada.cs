@@ -1004,6 +1004,7 @@ public static partial class ConstructorFabricaAmpliada
         matLaser = AssetDatabase.LoadAssetAtPath<Material>(rutaLaser);
         if (matLaser == null) { matLaser = new Material(matParticulas); AssetDatabase.CreateAsset(matLaser, rutaLaser); }
         CrearMaterialesEnemigos();
+        PrepararModelosEnemigos();
     }
 
     static Material Emisivo(string nombre, Color color)

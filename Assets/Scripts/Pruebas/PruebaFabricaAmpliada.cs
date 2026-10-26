@@ -94,6 +94,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(salud.Vida == 5, "Vida inicial 5");
         int canvasIniciales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
         Check(GameObject.Find("HUD_Juego") != null, "El HUD de juego existe (" + canvasIniciales + " canvas en escena)");
+        ComprobarModelosEnemigos();
         SetEnemigosActivos(false);
 
         // ---------------- Aspecto de R-01: estilos y visor
@@ -209,18 +210,41 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Tp(new Vector3(-20, 1.1f, 38));
         agente.Warp(new Vector3(-20, 0, 46)); dron.transform.rotation = Quaternion.LookRotation(Vector3.back);
         int vida0 = salud.Vida;
-        float t0 = Time.time; bool vioAlerta = false, vioPersecucion = false;
+        float t0 = Time.time; bool vioAlerta = false, vioPersecucion = false, vioPreparacion = false;
+        float inicioPreparacion = -1f, golpeEn = -1f;
         while (Time.time - t0 < 6f && salud.Vida == vida0)
         {
             vioAlerta |= dron.EstadoActual == EnemigoPatrulla.Estado.Alerta;
             vioPersecucion |= dron.EstadoActual == EnemigoPatrulla.Estado.Persecucion;
+            if (dron.EstadoActual == EnemigoPatrulla.Estado.Ataque && !vioPreparacion) { vioPreparacion = true; inicioPreparacion = Time.time; }
             yield return null;
         }
+        golpeEn = Time.time;
         Check(vioAlerta && vioPersecucion, "El dron pasa por alerta y persecución al ver a R-01");
         Check(salud.Vida == vida0 - 1, "El dron hace 1 de daño al alcanzarlo (vida " + salud.Vida + ")");
+        Check(vioPreparacion && golpeEn - inicioPreparacion > 0.35f,
+              "El golpe del dron se anuncia antes de llegar (" + (golpeEn - inicioPreparacion).ToString("F2") + " s de aviso)");
         int vidaTrasGolpe = salud.Vida;
         yield return Esperar(0.8f);
         Check(salud.Vida == vidaTrasGolpe, "Invulnerabilidad: sin daño repetido inmediato");
+
+        // Esquivar: si R-01 se aparta durante el aviso, el golpe falla.
+        int fallados0 = dron.AtaquesFallados;
+        t0 = Time.time;
+        while (Time.time - t0 < 5f && dron.EstadoActual != EnemigoPatrulla.Estado.Ataque) yield return null;
+        bool preparo = dron.EstadoActual == EnemigoPatrulla.Estado.Ataque;
+        int vidaAntesEsquivar = salud.Vida;
+        Vector3 alejarse = p.transform.position - dron.transform.position; alejarse.y = 0f;
+        // (si el dron está justo encima no hay dirección "lejos de él": se esquiva hacia un lado)
+        Vector3 destinoEsquiva = p.transform.position + (alejarse.sqrMagnitude > 0.25f ? alejarse.normalized : Vector3.right) * 5f; destinoEsquiva.y = 1.1f;
+        Tp(destinoEsquiva);
+        yield return Esperar(0.7f);
+        Check(preparo && dron.AtaquesFallados == fallados0 + 1 && salud.Vida == vidaAntesEsquivar,
+              "Apartarse durante el aviso esquiva el golpe del dron (fallados " + dron.AtaquesFallados + ", vida " + salud.Vida + ")");
+
+        // Modelo animado del dron.
+        var animDron = dron.GetComponentInChildren<Animation>();
+        Check(animDron != null && animDron.isPlaying && dron.GetComponent<ModeloEnemigoAnimado>() != null, "El modelo del dron está animado");
 
         // Pulso: aturde, y después queda inmune un tiempo.
         yield return Pulsar(Key.E); yield return Esperar(0.2f);
@@ -487,6 +511,27 @@ public class PruebaFabricaAmpliada : MonoBehaviour
 #endif
     }
 
+    /// <summary>Cada familia de enemigos usa su modelo y se ve a escala razonable.</summary>
+    void ComprobarModelosEnemigos()
+    {
+        int conModelo = 0, total = 0;
+        foreach (var e in FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None))
+        {
+            total++;
+            var a = e.GetComponentInChildren<Animation>();
+            if (a != null && a.GetClipCount() >= 5 && e.GetComponent<ModeloEnemigoAnimado>() != null) conModelo++;
+        }
+        Check(total > 0 && conModelo == total, "Drones y centinelas usan modelos animados (" + conModelo + "/" + total + ")");
+        // Los límites de las mallas llevan un 25 % de margen para las animaciones.
+        var centinela = Por<EnemigoPatrulla>("Centinela_Muelle");
+        var rc = centinela.GetComponentInChildren<SkinnedMeshRenderer>();
+        Check(rc != null && rc.bounds.size.y > 1.5f && rc.bounds.size.y < 4f, "El modelo del centinela tiene escala de juego (" + (rc != null ? rc.bounds.size.y.ToString("F2") : "-") + " m con margen)");
+        int torretas = 0;
+        foreach (var t in FindObjectsByType<TorretaElectrica>(FindObjectsSortMode.None))
+            if (t.transform.Find("Modelo_Torreta") != null && t.GetComponentInChildren<VisualTorreta>() != null) torretas++;
+        Check(torretas == 4, "Las 4 torretas usan el modelo nuevo (" + torretas + ")");
+    }
+
     bool Camino(Vector3 a, Vector3 b)
     {
         var c = new NavMeshPath();
@@ -501,7 +546,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         foreach (var e in enemigos)
         {
             if (e.GetComponent<VisualDron>() != null) drones++;
-            if (e.GetComponent<VisualCentinela>() != null) centinelas++;
+            else if (e.GetComponent<ModeloEnemigoAnimado>() != null) centinelas++;
             if (e.GetComponent<NavMeshAgent>().isOnNavMesh) enNav++;
         }
         Check(drones == 3 && centinelas == 3, "Drones y centinelas tienen su diseño visual (" + drones + " drones, " + centinelas + " centinelas)");
