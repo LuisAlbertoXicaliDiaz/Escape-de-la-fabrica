@@ -157,7 +157,8 @@ public static partial class ConstructorFabricaAmpliada
             var b = horneada.bounds;
             b.Expand(b.size.magnitude * 0.25f); // margen para las animaciones
             smr.localBounds = b;
-            smr.updateWhenOffscreen = false;
+            // Con pocos enemigos en escena es asumible recalcular los límites cada frame (recorte exacto).
+            smr.updateWhenOffscreen = true;
             Object.DestroyImmediate(horneada);
         }
     }

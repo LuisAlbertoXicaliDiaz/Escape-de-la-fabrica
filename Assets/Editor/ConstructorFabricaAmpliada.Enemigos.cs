@@ -181,12 +181,13 @@ public static partial class ConstructorFabricaAmpliada
             smr.BakeMesh(m, true);
             foreach (var p in m.vertices)
             {
-                Vector3 w = smr.transform.position + smr.transform.rotation * p;
+                Vector3 w = smr.transform.TransformPoint(p); // los huesos del rig llevan escala 100
                 if (!hay) { b = new Bounds(w, Vector3.zero); hay = true; } else b.Encapsulate(w);
             }
             Object.DestroyImmediate(m);
         }
         Vector3 subir = Vector3.up * (hay ? sueloY - b.min.y : 0f);
+        C.Informe.Add(modelo.name + ": " + b.size.ToString("F2") + " m, se sube " + subir.y.ToString("F2") + " m para apoyar en el suelo.");
         modelo.transform.position += subir;
         b.center += subir;
         AjustarLimites(modelo);

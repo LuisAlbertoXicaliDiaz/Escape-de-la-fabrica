@@ -34,6 +34,14 @@ public static class InspeccionarModelos
             var clips = AssetDatabase.LoadAllAssetsAtPath(ruta).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__preview")).ToArray();
             informe.AppendLine("Animaciones: " + string.Join(", ", clips.Select(c => c.name + " (" + c.length.ToString("F2") + " s)")));
             var go = (GameObject)Object.Instantiate(modelo);
+            foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var m1 = new Mesh(); smr.BakeMesh(m1, true);
+                var m2 = new Mesh(); smr.BakeMesh(m2, false);
+                informe.AppendLine("  " + smr.name + " lossyScale=" + smr.transform.lossyScale.ToString("F3") + " rootBone=" + (smr.rootBone ? smr.rootBone.name + " " + smr.rootBone.lossyScale.ToString("F3") : "-")
+                    + " bake(true)=" + m1.bounds.size.ToString("F3") + " bake(false)=" + m2.bounds.size.ToString("F3") + " sharedMesh=" + smr.sharedMesh.bounds.size.ToString("F3")
+                    + " localBounds=" + smr.localBounds.size.ToString("F3"));
+            }
             ConstructorFabricaAmpliada.AjustarLimites(go);
             var mat = ruta.Contains("Trilobite") || ruta.Contains("QuadShell") ? ConstructorFabricaAmpliada.matQuaterniusGrande
                     : ruta.Contains("Quaternius") ? ConstructorFabricaAmpliada.matQuaternius : null;
