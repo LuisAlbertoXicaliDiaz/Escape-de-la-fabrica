@@ -13,7 +13,7 @@ using UnityEngine.AI;
 /// parpadeante y aviso sonoro) durante "preparacionAtaque" segundos; después embiste hacia donde estaba
 /// R-01 al empezar la preparación. Si R-01 se ha apartado, salta o lo aturde con el pulso, el golpe falla.
 /// Solo un enemigo puede estar preparando un ataque a la vez, para que no se encadenen golpes inevitables.
-/// Con "radioPersecucion" > 0 el enemigo abandona la persecución si se aleja demasiado de su zona.
+/// Con "radioPersecucion" > 0 el enemigo solo persigue a R-01 mientras este siga cerca de su zona de patrulla.
 /// </summary>
 [RequireComponent(typeof(NavMeshAgent))]
 [RequireComponent(typeof(VisionEnemigo))]
@@ -37,7 +37,7 @@ public class EnemigoPatrulla : MonoBehaviour
     [SerializeField] private float preparacionAtaque = 0.5f;
     [Tooltip("Distancia máxima de la embestida hacia el punto fijado al empezar la preparación.")]
     [SerializeField] private float embestida = 1.2f;
-    [Tooltip("Distancia a su posición inicial a partir de la cual deja de perseguir (0 = sin límite).")]
+    [Tooltip("Si R-01 se aleja más que esto de todos los puntos de la zona (inicio y patrulla), deja de perseguirlo (0 = sin límite).")]
     [SerializeField] private float radioPersecucion = 0f;
 
     [Header("Pulso eléctrico")]
@@ -138,7 +138,8 @@ public class EnemigoPatrulla : MonoBehaviour
 
     private void Patrullar()
     {
-        if (ViendoJugador) { CambiarEstado(Estado.Alerta); return; }
+        // Fuera de su zona no se lanza a por R-01 (evita alertas que se cancelan al instante).
+        if (ViendoJugador && JugadorEnZona()) { CambiarEstado(Estado.Alerta); return; }
         if (puntosPatrulla == null || puntosPatrulla.Length == 0) return;
         if (agente.pathPending || agente.remainingDistance > 0.6f) return;
 
@@ -170,8 +171,10 @@ public class EnemigoPatrulla : MonoBehaviour
             if (sinVerDesde > 0.6f) { CambiarEstado(Estado.Investigacion); return; }
         }
 
-        // Correa: lejos de su zona abandona la persecución y vuelve (sin volver a fijarse en R-01 enseguida).
-        if (radioPersecucion > 0f && Vector3.Distance(transform.position, posicionInicial) > radioPersecucion)
+        // Correa: si R-01 se ha ido lejos de la zona de patrulla, abandona la persecución y vuelve
+        // (sin volver a fijarse en él enseguida). Se mide desde R-01, no desde el enemigo, para que la
+        // persecución funcione en cualquier punto de su propia ruta, por larga que sea.
+        if (!JugadorEnZona())
         {
             ignorarHasta = Time.time + 2.5f;
             CambiarEstado(Estado.Patrulla);
@@ -180,8 +183,7 @@ public class EnemigoPatrulla : MonoBehaviour
 
         agente.SetDestination(ultimaPosicionConocida);
 
-        if (ViendoJugador && Time.time >= proximoAtaque && JugadorAlAlcance(alcanceAtaque)
-            && (atacando == null || atacando == this || !atacando.isActiveAndEnabled))
+        if (ViendoJugador && Time.time >= proximoAtaque && JugadorAlAlcance(alcanceAtaque) && TurnoDeAtaqueLibre())
         {
             puntoAtaque = jugador.transform.position;
             CambiarEstado(Estado.Ataque);
@@ -215,6 +217,30 @@ public class EnemigoPatrulla : MonoBehaviour
         CambiarEstado(Estado.Persecucion);
     }
 
+    /// <summary>
+    /// True si R-01 está a menos de "radioPersecucion" de algún punto de la zona (posición inicial o puntos
+    /// de patrulla). Con radio 0 no hay límite.
+    /// </summary>
+    public bool JugadorEnZona()
+    {
+        if (radioPersecucion <= 0f || jugador == null) return true;
+        Vector3 p = jugador.transform.position;
+        if (DistanciaPlana(p, posicionInicial) <= radioPersecucion) return true;
+        if (puntosPatrulla != null)
+            foreach (var punto in puntosPatrulla)
+                if (punto != null && DistanciaPlana(p, punto.position) <= radioPersecucion) return true;
+        return false;
+    }
+
+    private static float DistanciaPlana(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
+
+    /// <summary>
+    /// Turno de ataque libre: nadie lo tiene, lo tiene este enemigo, o quien lo tiene ya no está atacando
+    /// (por ejemplo, se desactivó o se quedó sin NavMesh a mitad de la preparación).
+    /// </summary>
+    private bool TurnoDeAtaqueLibre() =>
+        atacando == null || atacando == this || !atacando.isActiveAndEnabled || atacando.EstadoActual != Estado.Ataque;
+
     private bool JugadorAlAlcance(float alcance)
     {
         Vector3 d = jugador.transform.position - transform.position;
@@ -225,7 +251,7 @@ public class EnemigoPatrulla : MonoBehaviour
 
     private void Investigar()
     {
-        if (ViendoJugador) { CambiarEstado(Estado.Persecucion); return; }
+        if (ViendoJugador && JugadorEnZona()) { CambiarEstado(Estado.Persecucion); return; }
         if (agente.pathPending || agente.remainingDistance > 0.8f) { tiempoEstado = 0f; return; }
         transform.Rotate(0f, 90f * Time.deltaTime, 0f); // mira alrededor
         if (tiempoEstado >= tiempoInvestigacion) CambiarEstado(Estado.Patrulla);

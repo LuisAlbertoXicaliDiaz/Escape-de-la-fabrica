@@ -141,4 +141,7 @@ Otras herramientas en `Assets/Editor/Pruebas/`:
 
 - **Industrial Zone Modular Pack** (Vencious Games): escenario, estructuras y atrezo.
 - **RobotSphere**: modelo y animaciones de R-01.
+- **Sci-Fi Essentials Kit** (Quaternius, CC0): modelos animados del dron (`Enemy_EyeDrone`) y del centinela (`Enemy_Trilobite`).
+- **Space Kit** (Kenney, CC0): modelo de la torreta (`turret_double`).
+- Detalle de licencias, adaptaciones y dificultad en [`Documentacion/Assets_Enemigos.md`](Documentacion/Assets_Enemigos.md).
 - Los sonidos, los iconos del HUD y el diseño de los enemigos se generan por código a partir de mallas del pack y primitivas.

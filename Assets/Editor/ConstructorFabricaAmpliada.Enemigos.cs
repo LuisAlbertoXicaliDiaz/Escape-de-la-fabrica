@@ -83,7 +83,7 @@ public static partial class ConstructorFabricaAmpliada
         Set(ia, "pausaTrasAtaque", 1.3f);
         Set(ia, "preparacionAtaque", 0.45f);
         Set(ia, "embestida", 1.6f);
-        Set(ia, "radioPersecucion", 28f);
+        Set(ia, "radioPersecucion", 16f); // medido desde R-01 a la zona de patrulla
         Set(ia, "duracionAturdido", 3.5f);
         Set(ia, "inmunidadTrasAturdido", 4f);
         Set(ia, "alturaVuelo", 2.2f);
@@ -148,7 +148,7 @@ public static partial class ConstructorFabricaAmpliada
         Set(ia, "pausaTrasAtaque", 2f);
         Set(ia, "preparacionAtaque", 0.8f);
         Set(ia, "embestida", 2.2f);
-        Set(ia, "radioPersecucion", 22f);
+        Set(ia, "radioPersecucion", 12f); // medido desde R-01 a la zona de patrulla
         Set(ia, "duracionAturdido", 2.5f);
         Set(ia, "inmunidadTrasAturdido", 6f);
         Set(ia, "foco", foco);

@@ -480,6 +480,10 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         while (Time.time - t0 < 6f && Vector3.Distance(p.transform.position, spawn) > 0.5f) yield return null;
         Check(Vector3.Distance(p.transform.position, spawn) < 0.5f, "La zona de caída devuelve al punto de control");
 
+        // ---------------- Todos los drones y centinelas atacan en cualquier punto de su ruta
+        SetEnemigosActivos(false);
+        yield return AtaqueEnTodaLaRuta();
+
         // ---------------- Menú principal: pausa -> "Menú principal" -> Jugar
         yield return Pulsar(Key.Escape);
         typeof(MenuPausa).GetMethod("IrAlMenu", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(FindAnyObjectByType<MenuPausa>(), null);
@@ -511,6 +515,73 @@ public class PruebaFabricaAmpliada : MonoBehaviour
 #endif
     }
 
+    /// <summary>
+    /// Cada dron y centinela debe atacar a R-01 en cualquier punto de su ruta, también en el más alejado de
+    /// donde empieza (ahí fallaba la correa de persecución). El enemigo empieza a 6 m del punto, mirando a R-01.
+    /// Al terminar, cada enemigo vuelve a su inicio en patrulla y queda desactivado como el resto de la prueba espera.
+    /// </summary>
+    IEnumerator AtaqueEnTodaLaRuta()
+    {
+        var volver = typeof(EnemigoPatrulla).GetMethod("VolverAlInicio", BindingFlags.NonPublic | BindingFlags.Instance);
+        var campoPuntos = typeof(EnemigoPatrulla).GetField("puntosPatrulla", BindingFlags.NonPublic | BindingFlags.Instance);
+        var enemigos = FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None);
+        foreach (var e in enemigos)
+        {
+            var puntos = (Transform[])campoPuntos.GetValue(e);
+            if (puntos == null || puntos.Length < 2) { Check(false, e.name + " no tiene ruta de patrulla"); continue; }
+            Vector3 inicio = e.transform.position;
+            int lejano = 0, anterior;
+            for (int i = 1; i < puntos.Length; i++)
+                if ((puntos[i].position - inicio).sqrMagnitude > (puntos[lejano].position - inicio).sqrMagnitude) lejano = i;
+            anterior = (lejano + puntos.Length - 1) % puntos.Length;
+            Vector3 objetivo = puntos[lejano].position;
+            // El enemigo llega por su ruta real: se calcula el camino desde el punto anterior de patrulla y se
+            // coloca 6 m antes del final, mirando hacia R-01.
+            var camino = new NavMeshPath();
+            NavMesh.CalculatePath(puntos[anterior].position, objetivo, NavMesh.AllAreas, camino);
+            Check(camino.status == NavMeshPathStatus.PathComplete, e.name + ": su ruta llega al punto más lejano (" + camino.status + ")");
+            Vector3 salida = objetivo, haciaAnterior = Vector3.forward;
+            float restante = 6f;
+            for (int i = camino.corners.Length - 1; i > 0 && restante > 0f; i--)
+            {
+                Vector3 tramo = camino.corners[i - 1] - camino.corners[i];
+                float l = tramo.magnitude;
+                salida = camino.corners[i] + tramo / Mathf.Max(l, 0.001f) * Mathf.Min(l, restante);
+                restante -= l;
+            }
+            haciaAnterior = salida - objetivo; haciaAnterior.y = 0f;
+            if (haciaAnterior.sqrMagnitude < 0.01f) haciaAnterior = Vector3.forward;
+
+            salud.Curar(5);
+            Tp(new Vector3(objetivo.x, objetivo.y + 1.1f, objetivo.z));
+            var agente = e.GetComponent<NavMeshAgent>();
+            agente.Warp(salida);
+            e.transform.rotation = Quaternion.LookRotation(-haciaAnterior.normalized);
+            int ataques0 = e.AtaquesLanzados;
+            e.enabled = true;
+            float t0 = Time.time;
+            while (Time.time - t0 < 8f && e.AtaquesLanzados == ataques0) yield return null;
+            float distInicio = Vector3.Distance(new Vector3(objetivo.x, 0, objetivo.z), new Vector3(inicio.x, 0, inicio.z));
+            Vector3 dj = p.transform.position - e.transform.position;
+            if (e.AtaquesLanzados == ataques0)
+            {
+                NavMesh.SamplePosition(objetivo, out var muestra, 5f, NavMesh.AllAreas);
+                var ruta = new NavMeshPath();
+                NavMesh.CalculatePath(e.transform.position - Vector3.up * 2.2f, objetivo, NavMesh.AllAreas, ruta);
+                Debug.Log("[PRUEBA] Diagnóstico " + e.name + ": punto en NavMesh a " + Vector3.Distance(muestra.position, objetivo).ToString("F2")
+                          + " m (" + muestra.position.ToString("F1") + "), ruta " + ruta.status + " con " + ruta.corners.Length + " esquinas, destino del agente "
+                          + agente.destination.ToString("F1") + ", parado " + agente.isStopped + ", restante " + agente.remainingDistance.ToString("F1"));
+            }
+            Check(e.AtaquesLanzados > ataques0, e.name + " ataca a R-01 en el punto más lejano de su ruta (a " + distInicio.ToString("F0")
+                  + " m de su inicio; estado " + e.EstadoActual + "; R-01 en " + p.transform.position.ToString("F1") + ", enemigo en "
+                  + e.transform.position.ToString("F1") + ", distancia plana " + new Vector2(dj.x, dj.z).magnitude.ToString("F1") + ")");
+            volver.Invoke(e, null);
+            e.enabled = false;
+            yield return null;
+        }
+        salud.Curar(5);
+    }
+
     /// <summary>Cada familia de enemigos usa su modelo y se ve a escala razonable.</summary>
     void ComprobarModelosEnemigos()
     {
@@ -524,8 +595,11 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(total > 0 && conModelo == total, "Drones y centinelas usan modelos animados (" + conModelo + "/" + total + ")");
         // Los límites de las mallas llevan un 25 % de margen para las animaciones.
         var centinela = Por<EnemigoPatrulla>("Centinela_Muelle");
-        var rc = centinela.GetComponentInChildren<SkinnedMeshRenderer>();
-        Check(rc != null && rc.bounds.size.y > 1.5f && rc.bounds.size.y < 4f, "El modelo del centinela tiene escala de juego (" + (rc != null ? rc.bounds.size.y.ToString("F2") : "-") + " m con margen)");
+        var mallas = centinela.GetComponentsInChildren<SkinnedMeshRenderer>();
+        Bounds bc = mallas.Length > 0 ? mallas[0].bounds : new Bounds();
+        foreach (var r in mallas) bc.Encapsulate(r.bounds);
+        Check(mallas.Length == 2 && bc.size.y > 1.6f && bc.size.y < 3f && bc.min.y < centinela.transform.position.y + 0.3f,
+              "El modelo del centinela tiene escala de juego y apoya en el suelo (" + bc.size.y.ToString("F2") + " m de alto)");
         int torretas = 0;
         foreach (var t in FindObjectsByType<TorretaElectrica>(FindObjectsSortMode.None))
             if (t.transform.Find("Modelo_Torreta") != null && t.GetComponentInChildren<VisualTorreta>() != null) torretas++;

@@ -129,7 +129,8 @@ public class MenuPrincipal : MonoBehaviour
         EstiloUI.Texto(c, "Texto",
             "Proyecto escolar de desarrollo de videojuegos\n<b>Luis Diaz</b>\n\n" +
             "Motor: Unity 6 · Universal Render Pipeline\n" +
-            "Modelos: paquetes de la Asset Store\n(Industrial Zone Modular Pack · RobotSphere)\n\n" +
+            "Modelos: paquetes de la Asset Store\n(Industrial Zone Modular Pack · RobotSphere)\n" +
+            "Enemigos: Quaternius y Kenney (CC0)\n\n" +
             "Música y efectos generados por código",
             24, EstiloUI.TextoClaro, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -100), new Vector2(620, 280));
         EstiloUI.Boton(c, "VOLVER", () => Mostrar(principal), new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(260, 64));
