@@ -16,6 +16,38 @@ using UnityEngine.Rendering.Universal;
 /// </summary>
 public static class EjecutarPruebas
 {
+    /// <summary>
+    /// Hacia dónde mira la cara de R-01 (punto medio de los ojos respecto al centro del modelo) en el prefab,
+    /// en el menú y en el nivel 1. Resultado en el log ([ROBOT]).
+    /// </summary>
+    public static void DiagnosticoRobot()
+    {
+        string Cara(GameObject raiz)
+        {
+            Transform ojoI = null, ojoD = null;
+            foreach (var t in raiz.GetComponentsInChildren<Transform>(true)) { if (t.name == "l_eye") ojoI = t; if (t.name == "r_eye") ojoD = t; }
+            if (ojoI == null || ojoD == null) return "sin ojos";
+            Bounds b = new Bounds(raiz.transform.position, Vector3.zero);
+            foreach (var r in raiz.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
+            Vector3 cara = (ojoI.position + ojoD.position) / 2f - b.center; cara.y = 0f;
+            Vector3 local = raiz.transform.InverseTransformDirection(cara.normalized);
+            return "cara(mundo)=" + cara.normalized.ToString("F2") + " cara(local raíz)=" + local.ToString("F2") + " forward=" + raiz.transform.forward.ToString("F2")
+                   + " rotY=" + raiz.transform.eulerAngles.y.ToString("F0");
+        }
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/RobotSphere/Assets/Prefab/robotSphere.prefab");
+        var inst = (GameObject)Object.Instantiate(prefab);
+        Debug.Log("[ROBOT] prefab: " + Cara(inst));
+        Object.DestroyImmediate(inst);
+        EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.EscenaMenu);
+        var menu = GameObject.Find("R01_Menu");
+        var cam = Camera.main;
+        Vector3 aCam = cam.transform.position - menu.transform.position; aCam.y = 0;
+        Debug.Log("[ROBOT] menú: " + Cara(menu) + " dirección a la cámara=" + aCam.normalized.ToString("F2"));
+        EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.Escena);
+        var anim = GameObject.Find("Player").GetComponentInChildren<Animator>();
+        Debug.Log("[ROBOT] jugador (modelo): " + Cara(anim.gameObject) + " forward del Player=" + GameObject.Find("Player").transform.forward.ToString("F2"));
+    }
+
     /// <summary>Construye el nivel 2 dos veces y compara recuentos; también busca materiales rosas o vacíos.</summary>
     public static void IdempotenciaNucleo()
     {
@@ -47,6 +79,25 @@ public static class EjecutarPruebas
     {
         EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.EscenaNucleo);
         EditorApplication.delayCall += () => EditorApplication.EnterPlaymode();
+    }
+
+    /// <summary>Capturas de la interfaz en Play Mode (ver CapturaInterfaz): ejecutar con -capturaInterfaz.</summary>
+    public static void CapturaInterfaz()
+    {
+        EditorSceneManager.OpenScene(ConstructorFabricaAmpliada.EscenaMenu);
+        EditorApplication.delayCall += () => EditorApplication.EnterPlaymode();
+    }
+
+    /// <summary>Lista renderers y materiales del R-01 jugable y del menú (diagnóstico de estilos).</summary>
+    public static void MaterialesRobot()
+    {
+        foreach (var escena in new[] { ConstructorFabricaAmpliada.EscenaNucleo, ConstructorFabricaAmpliada.EscenaMenu })
+        {
+            EditorSceneManager.OpenScene(escena);
+            var ap = Object.FindAnyObjectByType<AparienciaRobot>();
+            foreach (var r in ap.GetComponentsInChildren<Renderer>(true))
+                Debug.Log("[MAT] " + System.IO.Path.GetFileNameWithoutExtension(escena) + " " + r.name + " -> " + string.Join(",", System.Array.ConvertAll(r.sharedMaterials, m => m != null ? m.name : "null")));
+        }
     }
 
     public static void PruebaJugabilidad()
@@ -164,15 +215,19 @@ public static class EjecutarPruebas
             File.WriteAllBytes(Path.Combine(salida, nombre + ".png"), tex.EncodeToPNG());
             Object.DestroyImmediate(tex);
         }
-        Foto("01_acceso", new Vector3(0, 3f, 2), new Vector3(0, 2f, 20));
-        Foto("02_refrigeracion", new Vector3(0, 4f, 22), new Vector3(0, 1.5f, 50));
-        Foto("03_condensador", new Vector3(-12, 3f, 30), new Vector3(-17, 2f, 34));
-        Foto("04_pasarelas", new Vector3(8, 4.5f, 63), new Vector3(-15, 2f, 95));
-        Foto("05_pasarela_salto", new Vector3(-19.5f, 4.5f, 80), new Vector3(-19.5f, 3f, 100));
-        Foto("06_llave", new Vector3(-15, 4.5f, 102), new Vector3(-19, 3.2f, 106));
-        Foto("07_camara_nucleo", new Vector3(0, 4.5f, 114), new Vector3(0, 2f, 150));
-        Foto("08_guardian", new Vector3(7, 3.5f, 145), new Vector3(0, 1.6f, 152));
-        Foto("09_consola_salida", new Vector3(10, 4f, 128), new Vector3(0, 2f, 160));
+        Foto("01_patio", new Vector3(0, 4f, 3), new Vector3(0, 2f, 40));
+        Foto("02_almacen", new Vector3(-48, 4f, 8), new Vector3(-85, 2f, 45));
+        Foto("03_electrico", new Vector3(50, 5f, 6), new Vector3(85, 1.5f, 35));
+        Foto("04_produccion", new Vector3(0, 5f, 64), new Vector3(0, 1.5f, 115));
+        Foto("05_seguridad", new Vector3(-70, 4.5f, 64), new Vector3(-80, 1.5f, 115));
+        Foto("06_ensamblaje", new Vector3(50, 5f, 92), new Vector3(90, 2f, 150));
+        Foto("07_nucleo", new Vector3(0, 5f, 134), new Vector3(0, 2f, 170));
+        Foto("08_escape", new Vector3(0, 4f, 192), new Vector3(0, 2.5f, 220));
+        // Plano general sin techos.
+        foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+            if (t.name == "Techos") t.gameObject.SetActive(false);
+        Foto("00_plano", new Vector3(0, 260f, 70), new Vector3(0, 0, 110));
+        Foto("00_plano_oblicuo", new Vector3(0, 140f, -90), new Vector3(0, 0, 100));
         Debug.Log("[CAPTURAS] Guardadas en " + salida);
     }
 

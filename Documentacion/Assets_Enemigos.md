@@ -193,3 +193,18 @@ Búsqueda automática (`PruebaPasos`, argumento `-pruebaPasos`):
 | Capturas | `Evidencias/Final/` |
 
 **No comprobado:** partida manual, FPS reales en la laptop, sonido de la secuencia final y aspecto en movimiento.
+
+## Mobiliario de interiores del nivel 2 (añadido 26/10/2026)
+
+Mismos paquetes y licencia **CC0** (ya verificados arriba); solo se importan más modelos de los ZIP descargados:
+
+- **Quaternius — Sci-Fi Essentials Kit:** `Prop_Crate`, `Prop_Crate_Large`, `Prop_Crate_Tarp`, `Prop_Crate_Tarp_Large`,
+  `Prop_Barrel1`, `Prop_Barrel2_Closed`, `Prop_Barrel2_Open`, `Prop_Chest`, `Prop_Locker`, `Prop_Shelves_WideTall`,
+  `Prop_Shelves_ThinTall`, `Prop_Shelves_WideShort` y las texturas `T_Props_Crates_*`, `T_Trim_01_*`, `T_Trim_02_*`
+  (en `Assets/Terceros/Quaternius_SciFiEssentials/`).
+- **Kenney — Space Kit:** `machine_barrel`, `machine_barrelLarge`, `machine_wireless`, `desk_computer`,
+  `desk_computerCorner`, `desk_computerScreen`, `desk_chair`, `barrels`, `barrels_rail`, `pipe_corner`, `pipe_ring`,
+  `pipe_ringSupport`, `pipe_supportLow`, `structure`, `structure_closed`, `supports_high`, `supports_low`
+  (en `Assets/Terceros/Kenney_SpaceKit/Modelos/`).
+
+Se colocan desde `ConstructorFabricaAmpliada.Interiores.cs` junto con piezas del Industrial Zone Modular Pack del proyecto.

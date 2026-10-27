@@ -124,7 +124,8 @@ public class MenuPausa : MonoBehaviour
         var p = EstiloUI.Panel(raiz.transform, "PanelPausa", centro, Vector2.zero, new Vector2(560, 640));
         principal = p.gameObject;
         EstiloUI.Texto(p, "Titulo", "PAUSA", 64, EstiloUI.Cian, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(500, 80), FontStyle.Bold);
-        EstiloUI.Texto(p, "Sub", "R-01 · SISTEMAS EN ESPERA", 20, new Color(1, 1, 1, 0.5f), TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -104), new Vector2(500, 30));
+        int nivel = CatalogoNiveles.Indice(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+        EstiloUI.Texto(p, "Sub", nivel >= 0 ? CatalogoNiveles.Niveles[nivel].titulo : "R-01 · SISTEMAS EN ESPERA", 20, new Color(1, 1, 1, 0.5f), TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -104), new Vector2(500, 30));
 
         bool hayMenu = Application.CanStreamedLevelBeLoaded(escenaMenu);
         var tam = new Vector2(400, 62);

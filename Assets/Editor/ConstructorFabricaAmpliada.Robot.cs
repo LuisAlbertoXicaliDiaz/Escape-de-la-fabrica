@@ -15,14 +15,26 @@ public static partial class ConstructorFabricaAmpliada
     const string CarpetaRobot = "Assets/Escape_Fabrica_Generado/Robot";
     const string RutaModeloRobot = "Assets/RobotSphere/Assets/Models/";
 
-    static readonly (string nombre, Color baseCasco, Color acento, Color ojos)[] EstilosRobot =
+    static readonly (string nombre, string id, Color baseCasco, Color acento, Color ojos, string descripcion)[] EstilosRobot =
     {
-        ("Original", Color.white, new Color(1f, 0.4f, 0f), new Color(0f, 1f, 0.87f)),
-        ("Grafito", new Color(0.24f, 0.25f, 0.28f), new Color(0.3f, 0.9f, 1f), new Color(0.3f, 0.9f, 1f)),
-        ("Seguridad", new Color(0.98f, 0.74f, 0.12f), new Color(0.09f, 0.09f, 0.1f), new Color(1f, 0.55f, 0.1f)),
-        ("Carmesí", new Color(0.66f, 0.09f, 0.08f), new Color(0.95f, 0.95f, 0.95f), new Color(0.85f, 0.95f, 1f)),
-        ("Ártico", new Color(0.74f, 0.86f, 0.96f), new Color(0.1f, 0.26f, 0.62f), new Color(0.35f, 0.65f, 1f)),
-        ("Bosque", new Color(0.32f, 0.42f, 0.25f), new Color(0.95f, 0.78f, 0.25f), new Color(0.6f, 1f, 0.4f)),
+        ("Industrial original", "Original", Color.white, new Color(1f, 0.4f, 0f), new Color(0f, 1f, 0.87f),
+            "El acabado de fábrica: casco blanco y franjas naranjas."),
+        ("Cian tecnológico", "Cian", new Color(0.16f, 0.2f, 0.25f), new Color(0.2f, 0.85f, 1f), new Color(0.3f, 0.9f, 1f),
+            "Grafito con detalles y ojos cian."),
+        ("Rojo de combate", "Rojo", new Color(0.62f, 0.08f, 0.07f), new Color(0.92f, 0.92f, 0.9f), new Color(1f, 0.85f, 0.75f),
+            "Rojo intenso con franjas blancas."),
+        ("Naranja de seguridad", "Naranja", new Color(1f, 0.5f, 0.08f), new Color(0.08f, 0.08f, 0.09f), new Color(1f, 0.75f, 0.2f),
+            "Naranja de alta visibilidad y negro."),
+        ("Blanco de laboratorio", "Laboratorio", new Color(0.93f, 0.95f, 0.97f), new Color(0.25f, 0.55f, 0.95f), new Color(0.45f, 0.75f, 1f),
+            "Blanco limpio con acentos azules."),
+        ("Negro táctico", "Tactico", new Color(0.09f, 0.09f, 0.1f), new Color(0.45f, 0.48f, 0.5f), new Color(1f, 0.25f, 0.2f),
+            "Negro mate, gris acero y ojos rojos."),
+        ("Verde energético", "Verde", new Color(0.18f, 0.3f, 0.16f), new Color(0.55f, 1f, 0.25f), new Color(0.55f, 1f, 0.3f),
+            "Verde oliva con energía lima."),
+        ("Violeta futurista", "Violeta", new Color(0.3f, 0.14f, 0.5f), new Color(1f, 0.35f, 0.85f), new Color(0.95f, 0.45f, 1f),
+            "Violeta profundo con neón magenta."),
+        ("Dorado especial", "Dorado", new Color(0.85f, 0.66f, 0.2f), new Color(0.12f, 0.1f, 0.08f), new Color(1f, 0.9f, 0.55f),
+            "Edición especial en oro y negro."),
     };
 
     /// <summary>Añade AparienciaRobot al modelo de R-01 con todos los estilos y el visor corregido.</summary>
@@ -44,9 +56,9 @@ public static partial class ConstructorFabricaAmpliada
         var lista = new List<(string, Material, Material)>();
         foreach (var e in EstilosRobot)
         {
-            string id = e.nombre.Replace("í", "i").Replace("Á", "A");
+            string id = e.id;
             Material cuerpo = matCuerpo;
-            if (e.nombre != "Original")
+            if (id != "Original")
             {
                 cuerpo = MaterialCopia(matCuerpo, "Robot_Cuerpo_" + id);
                 var tex = TexturaEstilo(id, e.baseCasco, e.acento);
@@ -64,11 +76,22 @@ public static partial class ConstructorFabricaAmpliada
         var rendCuerpo = new List<Object>();
         var rendOjos = new List<Object>();
         var rendVisor = new List<Object>();
+        // También reconoce piezas ya configuradas antes (materiales generados), para poder repetirlo sobre la misma escena.
         foreach (var r in modelo.GetComponentsInChildren<Renderer>(true))
         {
-            if (r.sharedMaterial == matCuerpo) rendCuerpo.Add(r);
-            else if (r.sharedMaterial == matOjo) rendOjos.Add(r);
-            else if (r.sharedMaterial == matVisor) rendVisor.Add(r);
+            var m = r.sharedMaterial;
+            if (m == null) continue;
+            if (m == matCuerpo || m.name.StartsWith("Robot_Cuerpo_")) rendCuerpo.Add(r);
+            else if (r.name == "body" && r.GetComponentInParent<Animator>() != null)
+            {
+                // En el jugador de SampleScene la esfera "body" quedó con un material de cartel del paquete industrial:
+                // vuelve al casco del robot para que también tome los estilos.
+                C.Informe.Add("R-01: la pieza 'body' tenía el material " + m.name + "; se le asigna el casco del robot.");
+                r.sharedMaterial = matCuerpo;
+                rendCuerpo.Add(r);
+            }
+            else if (m == matOjo || m.name.StartsWith("Robot_Ojos_")) rendOjos.Add(r);
+            else if (m == matVisor || m == cristal) rendVisor.Add(r);
         }
 
         var ap = modelo.GetComponent<AparienciaRobot>();
@@ -82,6 +105,10 @@ public static partial class ConstructorFabricaAmpliada
             el.FindPropertyRelative("nombre").stringValue = lista[i].Item1;
             el.FindPropertyRelative("cuerpo").objectReferenceValue = lista[i].Item2;
             el.FindPropertyRelative("ojos").objectReferenceValue = lista[i].Item3;
+            el.FindPropertyRelative("descripcion").stringValue = EstilosRobot[i].descripcion;
+            el.FindPropertyRelative("colorBase").colorValue = EstilosRobot[i].baseCasco;
+            el.FindPropertyRelative("colorAcento").colorValue = EstilosRobot[i].acento;
+            el.FindPropertyRelative("colorOjos").colorValue = EstilosRobot[i].ojos;
         }
         so.FindProperty("cristalVisor").objectReferenceValue = cristal;
         so.ApplyModifiedPropertiesWithoutUndo();

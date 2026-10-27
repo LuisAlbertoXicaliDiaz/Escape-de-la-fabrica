@@ -100,7 +100,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
 
         // ---------------- Aspecto de R-01: estilos y visor
         var apariencia = p.GetComponentInChildren<AparienciaRobot>();
-        Check(apariencia != null && apariencia.Cantidad == 6 && apariencia.EstiloActual >= 0, "R-01 tiene 6 estilos y aplica el elegido");
+        Check(apariencia != null && apariencia.Cantidad == 9 && apariencia.EstiloActual >= 0, "R-01 tiene 9 estilos y aplica el elegido");
         var visor = Array.Find(p.GetComponentsInChildren<Renderer>(), x => x.name == "eyeDome1");
         Check(visor != null && visor.sharedMaterial.GetColor("_BaseColor").a < 0.6f, "El visor es de cristal (ya no tapa los ojos)");
         var ojo = Array.Find(p.GetComponentsInChildren<Renderer>(), x => x.name == "l_eye");
@@ -538,12 +538,33 @@ public class PruebaFabricaAmpliada : MonoBehaviour
               "Los botones del menú abren su panel y Esc vuelve al principal (" + botonesOk + "/4)");
         var sel = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
         Check(sel != null && sel.name == "Boton_JUGAR", "Con teclado, la selección parte de JUGAR");
+        // JUGAR abre el selector de niveles con una tarjeta por nivel del catálogo.
+        GameObject.Find("Boton_JUGAR").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+        int tarjetas = 0;
+        foreach (var n in CatalogoNiveles.Niveles) if (GameObject.Find("Tarjeta_" + n.escena) != null) tarjetas++;
+        var selTarjeta = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
+        Check(menu.PanelActual == "niveles" && tarjetas == CatalogoNiveles.Niveles.Length && tarjetas >= 2 && selTarjeta != null && selTarjeta.name.StartsWith("Tarjeta_"),
+              "JUGAR abre el selector de niveles (" + tarjetas + " tarjetas, la primera seleccionada)");
+        int vistas = 0;
+        foreach (var n in CatalogoNiveles.Niveles) if (Resources.Load<Sprite>(n.vistaPrevia) != null) vistas++;
+        Check(vistas == CatalogoNiveles.Niveles.Length, "Cada nivel tiene su imagen de vista previa (" + vistas + ")");
+        yield return Pulsar(Key.Escape);
+        // R-01 del decorado de cara a la cámara (su +Z local es la cara).
+        var robotMenu = GameObject.Find("R01_Menu").transform;
+        Vector3 haciaCam = Camera.main.transform.position - robotMenu.position; haciaCam.y = 0f;
+        float anguloCara = Vector3.Angle(new Vector3(robotMenu.forward.x, 0f, robotMenu.forward.z), haciaCam);
+        Check(anguloCara < 40f, "En el menú R-01 mira hacia la cámara (" + anguloCara.ToString("F0") + "° de desvío)");
+
         int estiloPrevio = Ajustes.Estilo;
         var aparienciaMenu = FindAnyObjectByType<AparienciaRobot>();
+        Check(aparienciaMenu.Cantidad == 9, "Hay 9 estilos de R-01 (" + aparienciaMenu.Cantidad + ")");
         menu.CambiarEstilo(1);
         int estiloElegido = Ajustes.Estilo;
-        Check(estiloElegido == (estiloPrevio + 1) % 6 && aparienciaMenu.EstiloActual == estiloElegido,
+        Check(estiloElegido == (estiloPrevio + 1) % aparienciaMenu.Cantidad && aparienciaMenu.EstiloActual == estiloElegido,
               "El selector cambia el estilo del R-01 del menú (" + aparienciaMenu.Nombre(estiloElegido) + ")");
+        menu.ElegirEstilo(8);
+        Check(Ajustes.Estilo == 8 && aparienciaMenu.EstiloActual == 8, "Las muestras eligen un estilo directamente (" + aparienciaMenu.Nombre(8) + ")");
+        estiloElegido = 8;
         menu.Jugar();
         yield return new WaitForSecondsRealtime(2.5f);
         Referencias();

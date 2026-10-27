@@ -14,6 +14,8 @@ public class SalidaFinal : MonoBehaviour
 {
     [SerializeField] private CompuertaDeslizante porton;
     [SerializeField] private SecuenciaEscape secuencia;
+    [Tooltip("Si no está vacío, el portón solo se abre con este objetivo completado (en lugar de la evacuación).")]
+    [SerializeField] private string objetivoRequerido = "";
     [SerializeField] private Light[] balizas;
     [SerializeField] private Renderer[] pantallas;
     [SerializeField] private ParticleSystem[] efectos;
@@ -30,8 +32,16 @@ public class SalidaFinal : MonoBehaviour
     private void Start()
     {
         hud = FindAnyObjectByType<GameplayHUD>();
-        if (secuencia == null) secuencia = FindAnyObjectByType<SecuenciaEscape>();
+        objetivos = FindAnyObjectByType<ObjectiveManager>();
+        if (secuencia == null && string.IsNullOrEmpty(objetivoRequerido)) secuencia = FindAnyObjectByType<SecuenciaEscape>();
     }
+
+    private ObjectiveManager objetivos;
+
+    /// <summary>True si se cumplen las condiciones para abrir (evacuación activa u objetivo completado).</summary>
+    private bool Permitido =>
+        !string.IsNullOrEmpty(objetivoRequerido) ? objetivos != null && objetivos.EstaCompletado(objetivoRequerido)
+                                                  : secuencia == null || secuencia.Activa;
 
     private void Update()
     {
@@ -52,7 +62,7 @@ public class SalidaFinal : MonoBehaviour
     private void OnTriggerEnter(Collider otro)
     {
         if (EstadoActual != Estado.Cerrada || otro.GetComponent<PlayerController>() == null) return;
-        if (secuencia != null && !secuencia.Activa)
+        if (!Permitido)
         {
             if (hud != null && Time.time > avisoDenegadoHasta) { hud.MostrarMensaje(mensajeDenegado, 3f); avisoDenegadoHasta = Time.time + 4f; }
             Sonidos.Reproducir(this, Sonidos.Error, 0.7f);
@@ -64,7 +74,7 @@ public class SalidaFinal : MonoBehaviour
     private void OnTriggerStay(Collider otro)
     {
         // Si la evacuación se activa con R-01 ya dentro de la zona, también se abre.
-        if (EstadoActual == Estado.Cerrada && secuencia != null && secuencia.Activa && otro.GetComponent<PlayerController>() != null)
+        if (EstadoActual == Estado.Cerrada && Permitido && otro.GetComponent<PlayerController>() != null)
             StartCoroutine(Abrir());
     }
 

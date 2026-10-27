@@ -8,16 +8,25 @@ using Object = UnityEngine.Object;
 using C = ConstructorSalaMantenimiento;
 
 /// <summary>
-/// Construye el nivel 2, "Nivel_Nucleo": el Núcleo de la Fábrica con el jefe GUARDIAN-01 (parte del constructor).
+/// Construye el nivel 2, "Nivel_Nucleo": el complejo central de la fábrica (parte del constructor).
 /// Menú: Escape de la Fabrica > Construir Nivel 2 (Núcleo)
 ///
 /// Parte de una copia de SampleScene (jugador, cámara, HUD, victoria, zona de caída) y reutiliza los sistemas y
-/// piezas del nivel 1. Recorrido (R-01 avanza hacia +Z; interior x -25..25):
-///   A. Acceso de servicio      z   0..20   inicio, registro de historia
-///   B. Sala de refrigeración   z  20..60   3 condensadores (pulso), vapor, placas electrificadas, dron
-///   C. Pasarelas del reactor   z  60..110  pasarela elevada con un salto, suelo electrificado, 2 torretas,
-///                                           centinela; la llave del núcleo al final de la pasarela
-///   D. Cámara del núcleo       z 110..160  combate contra GUARDIAN-01, consola del reactor y compuerta de salida
+/// piezas del nivel 1. Ocho sectores conectados (R-01 avanza hacia +Z), unos 210 x 225 m:
+///
+///            x -105        -45          45          105
+///   z 190..220            [ H Escape ]
+///   z 130..190            [ G Núcleo  ]  [ F       ]
+///   z  60..130  [ E Seg. ][ B Producc. ][ Ensambl. ]
+///   z   0.. 60  [ C Alm. ][ A Patio    ][ D Eléct. ]
+///
+/// Progresión (C y D en cualquier orden; E y F se alcanzan por caminos distintos):
+///   A -> D: 3 generadores con el pulso ("energia")      A -> C: tarjeta de seguridad ("tarjeta")
+///   A -> B (necesita energía): arrancar la línea ("linea") -> se abre B -> F (planta de ensamblaje)
+///   C -> E (necesita tarjeta): desbloquear la seguridad ("seguridad"), que apaga sus torretas;
+///                              un atajo E -> B se abre desde E
+///   B -> G (necesita seguridad)   o   F -> G (opcional: reactivar la grúa, "grua")
+///   G: GUARDIAN-01 ("guardian") y consola del reactor ("reactor") -> H: portón de salida ("escapar")
 /// </summary>
 public static partial class ConstructorFabricaAmpliada
 {
@@ -33,10 +42,18 @@ public static partial class ConstructorFabricaAmpliada
         ConstruirNucleo();
     }
 
+    // Referencias que se conectan al final (patrullas y entradas de la cámara del jefe).
+    static readonly Dictionary<string, Transform[]> patrullasNucleo = new Dictionary<string, Transform[]>();
+    static readonly List<ZonaActivadora> entradasCamara = new List<ZonaActivadora>();
+    static readonly List<Object> torretasSeguridad = new List<Object>();
+
     public static void ConstruirNucleo()
     {
         C.Informe.Clear();
         excluirNavMesh.Clear();
+        patrullasNucleo.Clear();
+        entradasCamara.Clear();
+        torretasSeguridad.Clear();
         Scene escena = EditorSceneManager.OpenScene("Assets/Scenes/SampleScene.unity", OpenSceneMode.Single);
         if (!EditorSceneManager.SaveScene(escena, EscenaNucleo, false)) throw new System.Exception("No se pudo guardar " + EscenaNucleo);
         escena = SceneManager.GetActiveScene();
@@ -55,14 +72,18 @@ public static partial class ConstructorFabricaAmpliada
         raizJuego = C.Grupo(nivel, "Jugabilidad");
 
         NucleoEstructura(C.Grupo(nivel, "Estructura"));
-        NucleoDecoracion(C.Grupo(nivel, "Decoracion"));
-        var refrigeracion = NucleoRefrigeracion(C.Grupo(nivel, "B_Refrigeracion"));
-        NucleoAcceso(C.Grupo(nivel, "A_Acceso"));
-        var pasarelas = NucleoPasarelas(C.Grupo(nivel, "C_Pasarelas"));
-        var camara = NucleoCamara(C.Grupo(nivel, "D_Camara_Nucleo"));
+        SectorPatio(C.Grupo(nivel, "A_Patio"));
+        SectorAlmacen(C.Grupo(nivel, "C_Almacen"));
+        SectorElectrico(C.Grupo(nivel, "D_Electrico"));
+        SectorProduccion(C.Grupo(nivel, "B_Produccion"));
+        SectorSeguridad(C.Grupo(nivel, "E_Seguridad"));
+        SectorEnsamblaje(C.Grupo(nivel, "F_Ensamblaje"));
+        SectorNucleo(C.Grupo(nivel, "G_Nucleo"));
+        SectorEscape(C.Grupo(nivel, "H_Escape"));
+        NucleoInteriores(C.Grupo(nivel, "Interiores"));
 
         HornearNavMesh(escena, nivel);
-        NucleoEnemigos(C.Grupo(nivel, "Enemigos"), refrigeracion, pasarelas, camara);
+        NucleoEnemigos(C.Grupo(nivel, "Enemigos"));
         NucleoSistemas(escena);
         NucleoAmbiente(escena, nivel);
 
@@ -74,222 +95,487 @@ public static partial class ConstructorFabricaAmpliada
     }
 
     // =====================================================================
-    // Estructura: suelo, muros, tabiques con huecos y techo
+    // Estructura: suelo, muros con huecos entre sectores y techos de las naves
     // =====================================================================
 
     static void NucleoEstructura(Transform g)
     {
-        string[] suelos = { "Ground_Tile_50x50m_2", "Ground_Tile_50x50m_1", "Ground_Tile_50x50m_3" };
+        var suelo = C.Grupo(g, "Suelo");
+        string[] variantes = { "Ground_Tile_50x50m_2", "Ground_Tile_50x50m_1", "Ground_Tile_50x50m_3", "Ground_Tile_50x50m_4" };
         int i = 0;
-        foreach (float z in new[] { 25f, 75f, 125f, 175f })
-            C.Colocar("Industrial_Zone_Tiles_And_Walls/" + suelos[i++ % suelos.Length], g, 0, new Vector3(0, 0, z), new Vector3(0.5f, 1f, 0.5f));
+        foreach (float x in new[] { -100f, -50f, 0f, 50f, 100f })
+            foreach (float z in new[] { 25f, 75f, 125f, 175f, 225f })
+                C.Colocar("Industrial_Zone_Tiles_And_Walls/" + variantes[i++ % variantes.Length], suelo, 0, new Vector3(x, 0, z), new Vector3(0.5f, 1f, 0.5f));
 
-        var muros = C.Grupo(g, "Muros");
-        LineaMuros(muros, new Vector3(-25, 0, -0.5f), new Vector3(25, 0, -0.5f));
-        LineaMuros(muros, new Vector3(-25.5f, 0, 0), new Vector3(-25.5f, 0, 160));
-        LineaMuros(muros, new Vector3(25.5f, 0, 0), new Vector3(25.5f, 0, 160));
-        foreach (float z in new[] { 20f, 60f, 110f, 160f })
-            LineaMuros(muros, new Vector3(-25, 0, z + 0.5f), new Vector3(25, 0, z + 0.5f), new[] { 0f });
+        var m = C.Grupo(g, "Muros");
+        // Perímetro.
+        LineaMuros(m, new Vector3(-105, 0, -0.5f), new Vector3(105, 0, -0.5f));
+        LineaMuros(m, new Vector3(-105.5f, 0, 0), new Vector3(-105.5f, 0, 130));
+        LineaMuros(m, new Vector3(-105, 0, 130.5f), new Vector3(-45, 0, 130.5f));
+        LineaMuros(m, new Vector3(-45.5f, 0, 130), new Vector3(-45.5f, 0, 190));
+        LineaMuros(m, new Vector3(-45, 0, 190.5f), new Vector3(45, 0, 190.5f), new[] { 0f });   // G -> H
+        LineaMuros(m, new Vector3(45, 0, 190.5f), new Vector3(105, 0, 190.5f));
+        LineaMuros(m, new Vector3(105.5f, 0, 0), new Vector3(105.5f, 0, 190));
+        LineaMuros(m, new Vector3(-15.5f, 0, 190), new Vector3(-15.5f, 0, 220));
+        LineaMuros(m, new Vector3(15.5f, 0, 190), new Vector3(15.5f, 0, 220));
+        LineaMuros(m, new Vector3(-15, 0, 220.5f), new Vector3(15, 0, 220.5f), new[] { 0f });   // portón de salida
+        // Separaciones entre sectores (cada hueco es un marco de 7 m; algunos llevan compuerta).
+        LineaMuros(m, new Vector3(-45.5f, 0, 0), new Vector3(-45.5f, 0, 60), new[] { 25f });    // A - C
+        LineaMuros(m, new Vector3(-45.5f, 0, 60), new Vector3(-45.5f, 0, 130), new[] { 95f });  // E - B (atajo)
+        LineaMuros(m, new Vector3(45.5f, 0, 0), new Vector3(45.5f, 0, 60), new[] { 25f });      // A - D
+        LineaMuros(m, new Vector3(45.5f, 0, 60), new Vector3(45.5f, 0, 130), new[] { 95f });    // B - F (línea)
+        LineaMuros(m, new Vector3(45.5f, 0, 130), new Vector3(45.5f, 0, 190), new[] { 165f });  // F - G (grúa)
+        LineaMuros(m, new Vector3(-105, 0, 60.5f), new Vector3(-45, 0, 60.5f), new[] { -70f }); // C - E (tarjeta)
+        LineaMuros(m, new Vector3(-45, 0, 60.5f), new Vector3(45, 0, 60.5f), new[] { 0f });     // A - B (energía)
+        LineaMuros(m, new Vector3(45, 0, 60.5f), new Vector3(105, 0, 60.5f));                   // D | F
+        LineaMuros(m, new Vector3(-45, 0, 130.5f), new Vector3(45, 0, 130.5f), new[] { 0f });   // B - G (seguridad)
 
-        // Techo completo salvo un lucernario sobre el reactor (columna de luz en la cámara del núcleo).
-        var techo = C.Grupo(g, "Techo");
-        for (float x = -20; x <= 20; x += 10)
-            for (float z = 5; z < 160; z += 10)
-                if (!(Mathf.Abs(x) < 1f && (z == 135f || z == 145f)))
-                    C.Colocar(C.Old("Factory_Old_Roof_Tile"), techo, 0, new Vector3(x, C.AltoMuro, z), new Vector3(0.5f, 0, 0.5f));
+        // Techos de las naves (patio, sector eléctrico y escape quedan al aire libre).
+        var t = C.Grupo(g, "Techos");
+        Techo(t, -45, 45, 60, 130);
+        Techo(t, -105, -45, 0, 60);
+        Techo(t, -105, -45, 60, 130);
+        Techo(t, 45, 105, 60, 190);
+        for (float x = -40; x <= 40; x += 10)
+            for (float z = 135; z < 190; z += 10)
+                if (!(Mathf.Abs(x) < 6f && (z == 155f || z == 165f))) // lucernario sobre el reactor
+                    C.Colocar(C.Old("Factory_Old_Roof_Tile"), t, 0, new Vector3(x, C.AltoMuro, z), new Vector3(0.5f, 0, 0.5f));
     }
 
-    /// <summary>Tuberías a lo largo de los muros, cuadros eléctricos y maquinaria en las esquinas (sin estorbar el paso).</summary>
-    static void NucleoDecoracion(Transform g)
+    /// <summary>Añade un BoxCollider ajustado a la geometría visible (maquinaria de Kenney, sin collider propio).</summary>
+    static void ColliderCaja(GameObject go)
     {
-        var tub = C.Grupo(g, "Tuberias_Muro");
-        foreach (float x in new[] { -24.3f, 24.3f })
-            for (float z = 5; z < 160; z += 10)
+        Bounds b = C.Medir(go);
+        var caja = go.AddComponent<BoxCollider>();
+        caja.center = go.transform.InverseTransformPoint(b.center);
+        Vector3 s = go.transform.lossyScale;
+        caja.size = Quaternion.Inverse(go.transform.rotation) * b.size;
+        caja.size = new Vector3(Mathf.Abs(caja.size.x / s.x), Mathf.Abs(caja.size.y / s.y), Mathf.Abs(caja.size.z / s.z));
+    }
+
+    static GameObject Maquina(Transform g, string modelo, string nombre, Vector3 suelo, float rotY, float escala)
+    {
+        var go = Kenney(modelo, g, nombre, suelo, rotY, Vector3.one * escala);
+        ColliderCaja(go);
+        return go;
+    }
+
+    /// <summary>Luz con su lámpara: campana metálica y difusor encendido (cian o cálido según la luz).</summary>
+    static Light LuzSector(Transform g, string nombre, Vector3 pos, Color color, float intensidad = 3f, float alcance = 16f)
+    {
+        var luz = C.Luz(g, nombre, pos, color, intensidad * 1.3f, alcance * 1.15f);
+        var campana = Caja(g, "Lampara", pos + Vector3.up * 0.35f, new Vector3(1.3f, 0.22f, 0.5f), 0f, matMetalOscuro);
+        var difusor = Caja(g, "Lampara_Difusor", pos + Vector3.up * 0.2f, new Vector3(1.1f, 0.06f, 0.35f), 0f, color.b > color.r ? matCian : matAmbar);
+        campana.GetComponent<Renderer>().shadowCastingMode = difusor.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (pos.y > 5.5f) Barra(g, "Lampara_Cable", pos + Vector3.up * 0.45f, new Vector3(pos.x, C.AltoMuro, pos.z), 0.04f, matMetalOscuro);
+        return luz;
+    }
+
+    /// <summary>Compuerta en un marco de muro orientado en Z (rotY 0) o en X (rotY 90/-90) que exige un objetivo.</summary>
+    static CompuertaDeslizante CompuertaObjetivo(Transform g, string nombre, Vector3 centro, float rotY, string objetivo, string abrir, string bloqueada)
+    {
+        var puerta = Porton(g, nombre, centro, rotY, -0.25f);
+        var p = puerta.AddComponent<PuertaObjetivo>();
+        Set(p, "objetivoRequerido", objetivo);
+        Set(p, "textoAbrir", abrir);
+        Set(p, "textoBloqueada", bloqueada);
+        return puerta.GetComponent<CompuertaDeslizante>();
+    }
+
+    // =====================================================================
+    // A. Patio industrial de entrada (exterior)
+    // =====================================================================
+
+    static void SectorPatio(Transform g)
+    {
+        CrearCheckpoint(raizJuego, "PuntoControl_Patio", new Vector3(0, 0, 10), 0);
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Registro, new Vector3(-6, 1.2f, 12), "Registro 08 — Complejo central",
+            "La salida norte lleva al complejo central, desde donde se controla la demolición. El acceso a producción no tiene " +
+            "energía: restaura los generadores del sector eléctrico (este). La tarjeta de seguridad está en el almacén (oeste). " +
+            "Con ambas se llega al núcleo, protegido por GUARDIAN-01.");
+        // Edificios del patio: torres de ventilación, depósitos y tendido eléctrico.
+        foreach (var p in new[] { new Vector3(-36, 0, 50), new Vector3(36, 0, 50) })
+            Maquina(g, "chimney_detailed", "Torre_Ventilacion", p, 0f, 7f);
+        C.Colocar(C.Prop("Liquid_Container_Horizontal_Small_Setup"), g, 0, new Vector3(-20, 0, 42), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Liquid_Container_Horizontal_Small_Setup"), g, 0, new Vector3(20, 0, 42), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Container_01_Red"), g, 90, new Vector3(-14, 0, 26), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Container_01_Blue_Yellow"), g, 90, new Vector3(14, 0, 30), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Container_01_Gray"), g, 90, new Vector3(14, 5.16f, 30), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Electric_Pillar_Set"), g, 0, new Vector3(28, 0, 56), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Advert_Panel_Pillar_Symmetry"), g, 0, new Vector3(-8, 0, 50), new Vector3(0.5f, 0, 0.5f));
+        TuberiaElevada(C.Grupo(g, "Tuberia_Patio"), new Vector3(-40, 7, 34), new Vector3(40, 7, 34));
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(9, 1f, 22), "", "");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Componente, new Vector3(14, 6.3f, 30), "", ""); // sobre los contenedores
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m", g, 0, new Vector3(6, 0, 30), new Vector3(0.5f, 0, 0.5f), "Bloque_Subida");
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m_Stairs", g, 180, new Vector3(6, 0, 25), new Vector3(0.5f, 0, 1), "Escalera_Bloque");
+        // Luces que identifican cada acceso: ámbar almacén (O), cian eléctrico (E), rojo producción (N, sin energía).
+        LuzSector(g, "Luz_Acceso_Almacen", new Vector3(-42, 5.5f, 25), new Color(1f, 0.65f, 0.25f), 4f, 12f);
+        LuzSector(g, "Luz_Acceso_Electrico", new Vector3(42, 5.5f, 25), new Color(0.3f, 0.9f, 1f), 4f, 12f);
+        LuzSector(g, "Luz_Acceso_Produccion", new Vector3(0, 6f, 57), new Color(1f, 0.3f, 0.2f), 4f, 12f);
+        C.Colocar(C.Prop("Cone_Big"), g, 0, new Vector3(-41, 0, 21), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Cone_Big"), g, 0, new Vector3(41, 0, 21), new Vector3(0.5f, 0, 0.5f));
+        CompuertaObjetivo(g, "Compuerta_Produccion", new Vector3(0, 0, 60.5f), 0f, "energia",
+            "Abrir la nave de producción", "Sin energía: restaura los 3 generadores del sector eléctrico (este)");
+    }
+
+    // =====================================================================
+    // C. Almacén y logística (oeste)
+    // =====================================================================
+
+    static void SectorAlmacen(Transform g)
+    {
+        CrearCheckpoint(raizJuego, "PuntoControl_Almacen", new Vector3(-50, 0, 25), -90);
+        // Columnas de contenedores: pasillos de 6–8 m con cruces que permiten rodear al dron.
+        string[] colores = { "Container_01_Gray", "Container_01_Red", "Container_01_Green", "Container_01_Blue_Yellow", "Container_01_White", "Container_01_Yellow" };
+        int c = 0;
+        foreach (float x in new[] { -96f, -86f, -64f, -55f })
+            foreach (float z in new[] { 4f, 29f })
             {
-                if (Mathf.Abs(z - 140f) < 1f) continue;
-                SinColliders(C.Colocar(C.Prop("Pipe_Tile_Long"), tub, 90, new Vector3(x, 5.6f, z), new Vector3(0.5f, 0.5f, 0.5f), null, 0.35f));
+                C.Colocar(C.Prop(colores[c++ % colores.Length]), g, 0, new Vector3(x, 0, z), new Vector3(0.5f, 0, 0), "Contenedor_Almacen");
+                if (c % 3 == 0) C.Colocar(C.Prop(colores[c % colores.Length]), g, 0, new Vector3(x, 5.16f, z), new Vector3(0.5f, 0, 0), "Contenedor_Apilado");
             }
-        foreach (var (pos, rot) in new[] { (new Vector3(-25, 0.3f, 14f), 90f), (new Vector3(25, 0.3f, 36f), -90f), (new Vector3(-25, 0.3f, 96f), 90f), (new Vector3(25, 0.3f, 128f), -90f) })
-            SinColliders(C.Colocar("Industrial_Zone_Hangar_Wooden/Hangar_Wooden_Small_Room_Electric_Props", g, rot, pos,
-                                   new Vector3(rot > 0 ? 0f : 1f, 0, 0.5f), "Cuadro_Electrico"));
-        var maq = C.Grupo(g, "Maquinaria");
-        foreach (var p in new[] { new Vector3(-21, 0, 3.5f), new Vector3(21, 0, 3.5f), new Vector3(-21, 0, 156.5f), new Vector3(21, 0, 156.5f) })
-            Kenney("machine_generatorLarge", maq, "Generador_Nucleo", p, 0f, Vector3.one * 3f);
-        foreach (Transform t in maq)
-        {
-            Bounds b = C.Medir(t.gameObject);
-            var caja = t.gameObject.AddComponent<BoxCollider>();
-            caja.center = t.InverseTransformPoint(b.center);
-            Vector3 s = t.lossyScale;
-            caja.size = new Vector3(b.size.x / Mathf.Abs(s.x), b.size.y / Mathf.Abs(s.y), b.size.z / Mathf.Abs(s.z));
-        }
+        foreach (float z in new[] { 46f, 54f })
+            C.Colocar(C.Prop("Shelf_Big_1"), g, 90, new Vector3(-101, 0, z), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Support_Bars_Pile"), g, 0, new Vector3(-75, 0, 47), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Wooden_Plate"), g, 30, new Vector3(-70, 0, 20), new Vector3(0.5f, 0, 0.5f));
+        // Plataforma de la tarjeta (2 m) con escalera desde el este.
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m", g, 0, new Vector3(-90, 0, 52), new Vector3(0.5f, 0, 0.5f), "Plataforma_Tarjeta");
+        EscaleraOrientada(g, "Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m_Stairs", new Vector3(-80, 0, 52), Vector3.left, "Escalera_Tarjeta");
+        var tarjeta = CrearRecogible(raizJuego, Recogible.TipoRecogible.Tarjeta, new Vector3(-91, 3.6f, 53), "", "");
+        Set(tarjeta, "objetivo", "tarjeta");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(-60, 1f, 52), "", "");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Componente, new Vector3(-101, 1.2f, 22), "", "");
+        foreach (var p in new[] { new Vector3(-90, 6f, 15), new Vector3(-60, 6f, 15), new Vector3(-90, 6f, 45), new Vector3(-60, 6f, 45) })
+            LuzSector(g, "Luz_Almacen", p, new Color(1f, 0.82f, 0.6f), 3f, 16f);
+        CompuertaObjetivo(g, "Compuerta_Seguridad", new Vector3(-70, 0, 60.5f), 0f, "tarjeta",
+            "Abrir el sector de seguridad", "Sector de seguridad: necesitas la tarjeta de seguridad");
+        patrullasNucleo["Dron_Almacen"] = Puntos(g, "PatrullaDron_Almacen",
+            new Vector3(-75, 0, 8), new Vector3(-75, 0, 42), new Vector3(-50, 0, 52), new Vector3(-100, 0, 24));
     }
 
     // =====================================================================
-    // A. Acceso de servicio
+    // D. Instalación eléctrica (este, exterior)
     // =====================================================================
 
-    static void NucleoAcceso(Transform g)
+    static void SectorElectrico(Transform g)
     {
-        CrearRecogible(raizJuego, Recogible.TipoRecogible.Registro, new Vector3(-6, 1.2f, 12), "Registro 08 — Núcleo de la fábrica",
-            "La salida norte no lleva al exterior: baja al núcleo. Desde aquí se controla la demolición de toda la fábrica. " +
-            "Para detenerla hay que restaurar la refrigeración, conseguir la llave del núcleo y apagar el reactor. " +
-            "GUARDIAN-01 protege la cámara del reactor: su escudo solo cae unos segundos después de cada golpe.");
-        C.Colocar(C.Prop("Container_01_Gray"), g, 90, new Vector3(-19, 0, 8), new Vector3(0.5f, 0, 0.5f));
-        C.Colocar(C.Prop("Container_01_Yellow"), g, 90, new Vector3(19, 0, 8), new Vector3(0.5f, 0, 0.5f));
-        C.Colocar(C.Prop("Cable_Spool"), g, 0, new Vector3(8, 0, 14), new Vector3(0.5f, 0, 0.5f));
-        C.Colocar(C.Prop("Cone_Big"), g, 0, new Vector3(-3.5f, 0, 18f), new Vector3(0.5f, 0, 0.5f));
-        C.Colocar(C.Prop("Cone_Big"), g, 0, new Vector3(3.5f, 0, 18f), new Vector3(0.5f, 0, 0.5f));
-        CrearRecogible(raizJuego, Recogible.TipoRecogible.Componente, new Vector3(19, 6.3f, 8), "", ""); // sobre el contenedor
-        C.Luz(g, "Luz_Acceso", new Vector3(0, 6.5f, 8), new Color(1f, 0.65f, 0.35f), 4f, 16f);
-        C.Luz(g, "Luz_Paso_Refrigeracion", new Vector3(0, 6f, 18.5f), new Color(0.35f, 0.9f, 1f), 3f, 9f);
-    }
-
-    // =====================================================================
-    // B. Sala de refrigeración: condensadores, vapor y placas
-    // =====================================================================
-
-    static Transform[] NucleoRefrigeracion(Transform g)
-    {
-        CrearCheckpoint(raizJuego, "PuntoControl_Refrigeracion", new Vector3(0, 0, 23), 0);
-        var condensadores = new[]
+        CrearCheckpoint(raizJuego, "PuntoControl_Electrico", new Vector3(50, 0, 25), 90);
+        var gens = new[]
         {
-            Nodo(g, "Condensador_1", new Vector3(-17, 0, 34)),
-            Nodo(g, "Condensador_2", new Vector3(17, 0, 46)),
-            Nodo(g, "Condensador_3", new Vector3(-6, 0, 54)),
+            Generador(g, "Generador_A", new Vector3(62, 0, 14)),
+            Generador(g, "Generador_B", new Vector3(96, 0, 22)),
+            Generador(g, "Generador_C", new Vector3(80, 0, 52)),
         };
-        foreach (var n in condensadores) { Set(n, "objetivo", "refrigeracion"); Set(n, "etiqueta", "Condensador"); }
-
-        Ventila(g, "Vapor_Refrigeracion_1", new Vector3(0, 0, 30), 10f, 0f);
-        Ventila(g, "Vapor_Refrigeracion_2", new Vector3(-12, 0, 42), 8f, 1.2f);
-        SueloElectrico(g, "Placas_Condensador", new Vector3(15, 0, 46), new Vector2(10, 10));
-
-        // Depósitos de refrigerante como cobertura frente al dron.
-        C.Colocar(C.Prop("Liquid_Container_Horizontal_Small_Setup"), g, 0, new Vector3(6, 0, 38), new Vector3(0.5f, 0, 0.5f));
-        C.Colocar(C.Prop("Liquid_Container_Horizontal_Small_Setup"), g, 90, new Vector3(-17, 0, 50), new Vector3(0.5f, 0, 0.5f));
-        ColliderDeMalla(C.Colocar(C.Prop("Silo_Small_1"), g, 0, new Vector3(18, 0, 28), new Vector3(0.5f, 0, 0.5f)));
-        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(-21, 1f, 57), "", "");
-
-        // Compuerta hacia las pasarelas: se abre con la refrigeración restaurada.
-        var puerta = Porton(g, "Compuerta_Refrigeracion", new Vector3(0, 0, 60.5f), 0f, -0.25f);
-        var p = puerta.AddComponent<PuertaObjetivo>();
-        Set(p, "objetivoRequerido", "refrigeracion");
-        Set(p, "textoAbrir", "Abrir acceso a las pasarelas del reactor");
-        Set(p, "textoBloqueada", "Bloqueada: restaura los 3 condensadores de refrigeración");
-
-        foreach (var l in new[] { new Vector3(-12, 6f, 30), new Vector3(12, 6f, 30), new Vector3(-12, 6f, 50), new Vector3(12, 6f, 50) })
-            C.Luz(g, "Luz_Refrigeracion", l, new Color(0.45f, 0.85f, 1f), 3f, 14f);
-        return Puntos(g, "PatrullaDron_Refrigeracion",
-            new Vector3(-20, 0, 26), new Vector3(20, 0, 24), new Vector3(10, 0, 56), new Vector3(-10, 0, 40));
+        foreach (var n in gens) { Set(n, "objetivo", "energia"); Set(n, "etiqueta", "Generador"); }
+        SueloElectrico(g, "Placas_Transformador", new Vector3(96, 0, 22), new Vector2(10, 10));
+        // Transformadores y tendido: cobertura frente al centinela y siluetas altas.
+        foreach (var (p, r) in new[] { (new Vector3(72, 0, 30), 0f), (new Vector3(88, 0, 40), 90f), (new Vector3(58, 0, 44), 0f) })
+            Maquina(g, "machine_generatorLarge", "Transformador", p, r, 6f);
+        C.Colocar(C.Prop("Electric_Pillar_Set"), g, 90, new Vector3(76, 0, 6), new Vector3(0.5f, 0, 0.5f));
+        C.Colocar(C.Prop("Electric_Pillar_Set"), g, 0, new Vector3(101, 0, 46), new Vector3(0.5f, 0, 0.5f));
+        Maquina(g, "satelliteDish_large", "Antena_Electrica", new Vector3(100, 0, 8), 230f, 5f);
+        C.Colocar(C.Prop("Container_01_Yellow"), g, 0, new Vector3(66, 0, 26), new Vector3(0.5f, 0, 0.5f));
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(100, 1f, 30), "", "");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Componente, new Vector3(102, 1.2f, 57), "", "");
+        foreach (var p in new[] { new Vector3(62, 5f, 14), new Vector3(96, 5f, 22), new Vector3(80, 5f, 52) })
+            LuzSector(g, "Luz_Generador", p, new Color(0.35f, 0.85f, 1f), 3f, 12f);
+        patrullasNucleo["Centinela_Electrico"] = Puntos(g, "PatrullaCentinela_Electrico",
+            new Vector3(56, 0, 26), new Vector3(84, 0, 22), new Vector3(96, 0, 52), new Vector3(66, 0, 54));
     }
 
     // =====================================================================
-    // C. Pasarelas del reactor
+    // B. Nave de producción (centro)
     // =====================================================================
 
-    static Transform[] NucleoPasarelas(Transform g)
+    static void SectorProduccion(Transform g)
     {
-        CrearCheckpoint(raizJuego, "PuntoControl_Pasarelas", new Vector3(0, 0, 64), 0);
-        // El suelo central se electrifica por ciclos: se cruza calculando el momento o por la pasarela.
-        SueloElectrico(g, "Suelo_Reactor", new Vector3(0, 0, 85), new Vector2(30, 30));
+        CrearCheckpoint(raizJuego, "PuntoControl_Produccion", new Vector3(0, 0, 64), 0);
+        // Dos líneas de producción con un paso central: se rodean o se saltan (1 m de alto).
+        foreach (float z in new[] { 80f, 112f })
+        {
+            LineaProduccion(C.Grupo(g, "Linea_z" + z), z, -36f, -4f);
+            LineaProduccion(C.Grupo(g, "Linea_z" + z), z, 4f, 36f);
+        }
+        foreach (var p in new[] { new Vector3(-20, 0, 72), new Vector3(20, 0, 120), new Vector3(28, 0, 72) })
+            Maquina(g, "machine_generatorLarge", "Maquina_Produccion", p, 90f, 6f);
+        CrearPrensa(g, "Prensa_Linea_1", new Vector3(-20, 0, 95), 0f);
+        CrearPrensa(g, "Prensa_Linea_2", new Vector3(20, 0, 95), 1.2f);
 
-        // Pasarela elevada al oeste: escalera, rellano, dos tramos con un salto de 1.5 m y plataforma final.
-        var pas = C.Grupo(g, "Pasarela_Reactor");
-        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m_Stairs", pas, 180, new Vector3(-19, 0, 68), new Vector3(0.5f, 0, 1), "Escalera_Pasarela");
-        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m", pas, 0, new Vector3(-19, 0, 73), new Vector3(0.5f, 0, 0.5f), "Rellano");
-        Pasarela(pas, "Tramo_1", new Vector3(-19.5f, 2, 78), new Vector3(-19.5f, 2, 88), false, true);
-        Pasarela(pas, "Tramo_2", new Vector3(-19.5f, 2, 89.5f), new Vector3(-19.5f, 2, 99.5f), false, true);
-        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m", pas, 0, new Vector3(-19, 0, 104.5f), new Vector3(0.5f, 0, 0.5f), "Plataforma_Llave");
-        var llave = CrearRecogible(raizJuego, Recogible.TipoRecogible.Tarjeta, new Vector3(-19, 3.2f, 106), "", "");
-        Set(llave, "objetivo", "llave");
-        llave.name = "Llave_Nucleo";
-        CrearRecogible(raizJuego, Recogible.TipoRecogible.Componente, new Vector3(-21, 3.2f, 108.5f), "", "");
+        // Pasarela elevada oeste: vista de toda la nave, componente al final.
+        var pas = C.Grupo(g, "Pasarela_Produccion");
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m_Stairs", pas, 180, new Vector3(-39, 0, 68), new Vector3(0.5f, 0, 1), "Escalera_Pasarela");
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m", pas, 0, new Vector3(-39, 0, 73), new Vector3(0.5f, 0, 0.5f), "Rellano");
+        Pasarela(pas, "Tramo_1", new Vector3(-39.5f, 2, 78), new Vector3(-39.5f, 2, 88), false, true);
+        Pasarela(pas, "Tramo_2", new Vector3(-39.5f, 2, 102), new Vector3(-39.5f, 2, 122), false, true);
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Componente, new Vector3(-39.5f, 3.2f, 120), "", "");
 
-        // Columnas del reactor al este (silueta y cobertura frente a las torretas).
-        foreach (float z in new[] { 72f, 98f })
-            ColliderDeMalla(C.Colocar(C.Prop("Silo_Small_1"), g, 0, new Vector3(20, 0, z), new Vector3(0.5f, 0, 0.5f)));
-        C.Colocar(C.Prop("Container_01_Red"), g, 0, new Vector3(8, 0, 103), new Vector3(0.5f, 0, 0.5f));
-        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(4, 1f, 106), "", "");
+        var consola = Panel(g, "Consola_Linea", new Vector3(0, 0, 100), 180f, "Arrancar la línea de producción",
+            "Línea en marcha: la compuerta a la planta de ensamblaje se desbloquea", true);
+        Set(consola, "objetivoQueCompleta", "linea");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(-30, 1f, 100), "", "");
+        foreach (var p in new[] { new Vector3(-25, 6.5f, 75), new Vector3(25, 6.5f, 75), new Vector3(-25, 6.5f, 110), new Vector3(25, 6.5f, 110), new Vector3(0, 6.5f, 95) })
+            LuzSector(g, "Luz_Produccion", p, new Color(1f, 0.75f, 0.45f), 3f, 18f);
 
-        // Compuerta a la cámara del núcleo: necesita la llave.
-        var puerta = Porton(g, "Compuerta_Nucleo", new Vector3(0, 0, 110.5f), 0f, -0.25f);
-        var p = puerta.AddComponent<PuertaObjetivo>();
-        Set(p, "objetivoRequerido", "llave");
-        Set(p, "textoAbrir", "Abrir la cámara del núcleo");
-        Set(p, "textoBloqueada", "Cámara del núcleo bloqueada: necesitas la llave del núcleo");
+        CompuertaObjetivo(g, "Compuerta_Ensamblaje", new Vector3(45.5f, 0, 95), 90f, "linea",
+            "Abrir la planta de ensamblaje", "Planta de ensamblaje: arranca la línea de producción");
+        CompuertaObjetivo(g, "Compuerta_Nucleo", new Vector3(0, 0, 130.5f), 0f, "seguridad",
+            "Abrir el núcleo", "Núcleo bloqueado: desactiva el bloqueo en el sector de seguridad (oeste)");
+        patrullasNucleo["Dron_Produccion_1"] = Puntos(g, "PatrullaDron_Produccion_1",
+            new Vector3(-38, 0, 95), new Vector3(38, 0, 95), new Vector3(30, 0, 66), new Vector3(-30, 0, 66));
+        patrullasNucleo["Dron_Produccion_2"] = Puntos(g, "PatrullaDron_Produccion_2",
+            new Vector3(36, 0, 126), new Vector3(-36, 0, 126), new Vector3(-10, 0, 100));
+    }
 
-        foreach (var l in new[] { new Vector3(-19, 6.5f, 80), new Vector3(-19, 6.5f, 100), new Vector3(10, 6f, 75), new Vector3(10, 6f, 100) })
-            C.Luz(g, "Luz_Pasarelas", l, new Color(1f, 0.45f, 0.25f), 3f, 14f);
-        return Puntos(g, "PatrullaCentinela_Pasarelas",
-            new Vector3(10, 0, 66), new Vector3(10, 0, 104), new Vector3(-6, 0, 104), new Vector3(-6, 0, 66));
+    /// <summary>Cinta transportadora sobre soportes (base oscura, rodillos de acero, laterales amarillos) a 1 m de altura.</summary>
+    static void LineaProduccion(Transform g, float z, float x0, float x1)
+    {
+        float largo = x1 - x0, cx = (x0 + x1) / 2f;
+        Caja(g, "Cinta_Base", new Vector3(cx, 0.55f, z), new Vector3(largo, 0.3f, 2.2f), 0, matMetalOscuro).AddComponent<BoxCollider>();
+        Caja(g, "Cinta_Lateral_N", new Vector3(cx, 0.85f, z + 1.15f), new Vector3(largo, 0.3f, 0.12f), 0, matAmarillo);
+        Caja(g, "Cinta_Lateral_S", new Vector3(cx, 0.85f, z - 1.15f), new Vector3(largo, 0.3f, 0.12f), 0, matAmarillo);
+        for (float x = x0 + 0.5f; x < x1; x += 1.2f)
+            Barra(g, "Rodillo", new Vector3(x, 0.74f, z - 1.05f), new Vector3(x, 0.74f, z + 1.05f), 0.16f, matAcero);
+        for (float x = x0 + 1f; x < x1; x += 4f)
+            foreach (float dz in new[] { -0.9f, 0.9f })
+                Caja(g, "Soporte", new Vector3(x, 0.2f, z + dz), new Vector3(0.25f, 0.4f, 0.25f), 0, matAcero);
+        // Cajas de piezas sobre la cinta.
+        for (float x = x0 + 3f; x < x1 - 2f; x += 7f)
+            Kenney("machine_generator", g, "Pieza_En_Cinta", new Vector3(x, 0.72f, z), 0f, Vector3.one * 1.1f);
     }
 
     // =====================================================================
-    // D. Cámara del núcleo: arena del jefe, reactor, consola y salida
+    // E. Sector de seguridad (oeste, tras el almacén)
     // =====================================================================
 
-    struct CamaraNucleo { public ZonaActivadora entrada; public CompuertaDeslizante salida; }
-
-    static CamaraNucleo NucleoCamara(Transform g)
+    static void SectorSeguridad(Transform g)
     {
-        CrearCheckpoint(raizJuego, "PuntoControl_Camara", new Vector3(0, 0, 113.5f), 0);
+        CrearCheckpoint(raizJuego, "PuntoControl_Seguridad", new Vector3(-70, 0, 64), 0);
+        // Barreras de cobertura: el pasillo central está cubierto por dos torretas.
+        foreach (var (p, r) in new[] { (new Vector3(-76, 0, 80), 0f), (new Vector3(-64, 0, 92), 0f), (new Vector3(-80, 0, 104), 0f), (new Vector3(-90, 0, 92), 90f) })
+            C.Colocar(C.Prop("Road_Blocker_03"), g, r, p, new Vector3(0.5f, 0, 0.5f), "Barrera_Cobertura");
+        PiezaPack(C.Prop("Concrete_Pipe_Vertical_Short"), g, "Pilar_Seguridad", new Vector3(-70, 1.1f, 98), Vector3.zero, Vector3.one, null, true);
+        torretasSeguridad.Add(Torreta(g, "Torreta_Seguridad_1", new Vector3(-62, 0, 122), 210f, true));
+        torretasSeguridad.Add(Torreta(g, "Torreta_Seguridad_2", new Vector3(-100, 0, 96), 100f, true));
+        var panel = Panel(g, "Panel_Bloqueo_Nucleo", new Vector3(-98, 0, 124), 0f, "Desbloquear el acceso al núcleo",
+            "Bloqueo desactivado: el núcleo se abre desde producción y las torretas del sector se apagan", true);
+        Set(panel, "objetivoQueCompleta", "seguridad");
+        Set(panel, "desactivar", torretasSeguridad.ToArray());
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(-100, 1f, 70), "", "");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Registro, new Vector3(-56, 1.2f, 70), "Registro 09 — Seguridad",
+            "Las torretas del sector siguen a quien cruza el pasillo central. Los muros de hormigón paran sus disparos. " +
+            "El panel del fondo libera el acceso al núcleo y desconecta estas defensas. Hay un atajo de vuelta a producción al este.");
+        foreach (var p in new[] { new Vector3(-90, 6f, 80), new Vector3(-60, 6f, 80), new Vector3(-90, 6f, 115), new Vector3(-60, 6f, 115) })
+            LuzSector(g, "Luz_Seguridad", p, new Color(1f, 0.35f, 0.25f), 3f, 16f);
+        var atajo = Porton(g, "Atajo_Seguridad_Produccion", new Vector3(-45.5f, 0, 95), -90f, 0.25f);
+        atajo.AddComponent<PuertaAtajo>();
+        patrullasNucleo["Centinela_Seguridad"] = Puntos(g, "PatrullaCentinela_Seguridad",
+            new Vector3(-70, 0, 70), new Vector3(-85, 0, 110), new Vector3(-55, 0, 100));
+    }
 
-        // Reactor central: silo con anillos de energía y haz de luz por el lucernario.
+    // =====================================================================
+    // F. Planta de ensamblaje (este, varias alturas)
+    // =====================================================================
+
+    static void SectorEnsamblaje(Transform g)
+    {
+        CrearCheckpoint(raizJuego, "PuntoControl_Ensamblaje", new Vector3(50, 0, 95), 90);
+        // Planta baja: maquinaria pesada y andamios.
+        foreach (var p in new[] { new Vector3(62, 0, 75), new Vector3(92, 0, 80), new Vector3(70, 0, 125), new Vector3(96, 0, 118) })
+            Maquina(g, "machine_generatorLarge", "Maquina_Ensamblaje", p, 0f, 7f);
+        foreach (var p in new[] { new Vector3(84, 0, 98), new Vector3(58, 0, 110) })
+            for (int i = 0; i < 2; i++) ColliderCaja(Kenney("structure_detailed", g, "Andamio", p + Vector3.up * 4f * i, 0f, Vector3.one * 4f));
+        CrearPrensa(g, "Prensa_Ensamblaje", new Vector3(75, 0, 100), 0.6f);
+
+        // Nivel 1 (2 m): rellano, pasarela este y plataforma con escalera a un segundo nivel (4 m).
+        var alto = C.Grupo(g, "Plataformas");
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m_Stairs", alto, 180, new Vector3(95, 0, 133), new Vector3(0.5f, 0, 1), "Escalera_Nivel1");
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m", alto, 0, new Vector3(95, 0, 138), new Vector3(0.5f, 0, 0.5f), "Rellano_Nivel1");
+        Pasarela(alto, "Pasarela_Este", new Vector3(95.5f, 2, 143), new Vector3(95.5f, 2, 163), true, false);
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m", alto, 0, new Vector3(95, 0, 168), new Vector3(0.5f, 0, 0.5f), "Plataforma_Nivel1");
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m", alto, 0, new Vector3(85, 0, 178), new Vector3(0.5f, 0, 0.5f), "Base_Nivel2");
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m", alto, 0, new Vector3(85, 2, 178), new Vector3(0.5f, 0, 0.5f), "Plataforma_Nivel2");
+        C.Colocar("Industrial_Zone_Tiles_And_Walls/Ground_Block_Tile_Height_2m_Stairs", alto, 90, new Vector3(95, 2, 178), new Vector3(0, 0, 0.5f), "Escalera_Nivel2");
+        // Grúa de ensamblaje (opcional): dos nodos, uno arriba (4 m) y otro abajo, abren el atajo al núcleo.
+        var grua = new[] { Nodo(alto, "Grua_Nodo_Alto", new Vector3(83, 4, 180)), Nodo(g, "Grua_Nodo_Bajo", new Vector3(62, 0, 150)) };
+        foreach (var n in grua) { Set(n, "objetivo", "grua"); Set(n, "etiqueta", "Grúa de ensamblaje"); }
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Componente, new Vector3(88, 5.2f, 182), "", "");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(100, 1f, 70), "", "");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(55, 1f, 185), "", "");
+        foreach (var p in new[] { new Vector3(65, 6.5f, 80), new Vector3(90, 6.5f, 100), new Vector3(65, 6.5f, 140), new Vector3(90, 6.5f, 170), new Vector3(60, 6.5f, 175) })
+            LuzSector(g, "Luz_Ensamblaje", p, new Color(0.65f, 0.85f, 1f), 3f, 18f);
+        CompuertaObjetivo(g, "Compuerta_Grua_Nucleo", new Vector3(45.5f, 0, 165), 90f, "grua",
+            "Atajo al núcleo", "Atajo bloqueado: reactiva los dos nodos de la grúa de ensamblaje");
+        patrullasNucleo["Pesado_Ensamblaje"] = Puntos(g, "PatrullaPesado",
+            new Vector3(56, 0, 85), new Vector3(100, 0, 92), new Vector3(85, 0, 130), new Vector3(56, 0, 128));
+        patrullasNucleo["Elite_Ensamblaje"] = Puntos(g, "PatrullaElite",
+            new Vector3(55, 0, 140), new Vector3(75, 0, 150), new Vector3(70, 0, 182), new Vector3(52, 0, 172));
+    }
+
+    // =====================================================================
+    // G. Núcleo: arena de GUARDIAN-01, reactor y consola
+    // =====================================================================
+
+    static void SectorNucleo(Transform g)
+    {
+        CrearCheckpoint(raizJuego, "PuntoControl_Camara", new Vector3(0, 0, 133.5f), 0);
+        CrearCheckpoint(raizJuego, "PuntoControl_Camara_Este", new Vector3(41, 0, 165), -90);
         var reactor = C.Grupo(g, "Reactor");
-        ColliderDeMalla(C.Colocar(C.Prop("Silo_Small_1"), reactor, 0, new Vector3(0, 0, 140), new Vector3(0.5f, 0, 0.5f), "Columna_Reactor"));
+        ColliderDeMalla(C.Colocar(C.Prop("Silo_Small_1"), reactor, 0, new Vector3(0, 0, 160), new Vector3(0.5f, 0, 0.5f), "Columna_Reactor"));
         for (int i = 0; i < 4; i++)
         {
             var anillo = Pieza(reactor, PrimitiveType.Cylinder, "Anillo_Energia", Vector3.zero, Vector3.zero, new Vector3(7.4f, 0.08f, 7.4f), matCian);
-            anillo.transform.position = new Vector3(0, 1.2f + i * 1.6f, 140);
+            anillo.transform.position = new Vector3(0, 1.2f + i * 1.6f, 160);
         }
-        C.Luz(reactor, "Luz_Reactor", new Vector3(0, 5f, 140), new Color(0.3f, 0.9f, 1f), 6f, 22f);
-        var haz = Pieza(reactor, PrimitiveType.Cylinder, "Haz_Lucernario", Vector3.zero, Vector3.zero, new Vector3(4f, 6f, 4f), MaterialHaz());
-        haz.transform.position = new Vector3(0, 9f, 140);
+        LuzSector(reactor, "Luz_Reactor", new Vector3(0, 5f, 160), new Color(0.3f, 0.9f, 1f), 6f, 24f);
+        var haz = Pieza(reactor, PrimitiveType.Cylinder, "Haz_Lucernario", Vector3.zero, Vector3.zero, new Vector3(5f, 6f, 5f), MaterialHaz());
+        haz.transform.position = new Vector3(0, 9f, 160);
         haz.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-
-        // Pilares de cobertura y depósitos en las esquinas.
-        foreach (var p in new[] { new Vector3(-13, 0, 126), new Vector3(13, 0, 126), new Vector3(-13, 0, 152), new Vector3(13, 0, 152) })
+        foreach (var p in new[] { new Vector3(-18, 0, 145), new Vector3(18, 0, 145), new Vector3(-18, 0, 176), new Vector3(18, 0, 176), new Vector3(-32, 0, 160), new Vector3(32, 0, 150) })
             PiezaPack(C.Prop("Concrete_Pipe_Vertical_Short"), g, "Pilar_Cobertura", p + Vector3.up * 1.1f, Vector3.zero, Vector3.one, null, true);
-        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(-22, 1f, 115), "", "");
-        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(22, 1f, 115), "", "");
-        CrearRecogible(raizJuego, Recogible.TipoRecogible.Componente, new Vector3(0, 1.2f, 157), "", "");
+        foreach (var p in new[] { new Vector3(-40, 0, 135), new Vector3(40, 0, 135), new Vector3(-40, 0, 185) })
+            Maquina(g, "machine_generatorLarge", "Generador_Nucleo", p, 0f, 6f);
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(-30, 1f, 137), "", "");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Bateria, new Vector3(30, 1f, 186), "", "");
+        CrearRecogible(raizJuego, Recogible.TipoRecogible.Componente, new Vector3(0, 1.2f, 187), "", "");
 
-        // Consola del reactor (solo funciona con GUARDIAN-01 derrotado) y compuerta de salida que abre.
-        var salida = Porton(g, "Compuerta_Salida_Nucleo", new Vector3(0, 0, 160.5f), 0f, -0.25f).GetComponent<CompuertaDeslizante>();
-        Set(salida, "duracion", 3f);
-        var consola = Panel(g, "Consola_Reactor", new Vector3(0, 0, 133.5f), 180f, "Apagar el reactor", "Reactor apagado: demolición cancelada. ¡La compuerta norte se abre!", true);
+        var consola = Panel(g, "Consola_Reactor", new Vector3(0, 0, 153.5f), 180f, "Apagar el reactor",
+            "Reactor apagado: demolición cancelada. ¡La salida norte se puede abrir!", true);
         Set(consola, "objetivoRequerido", "guardian");
         Set(consola, "textoBloqueado", "Consola bloqueada por GUARDIAN-01");
         Set(consola, "objetivoQueCompleta", "reactor");
-        Set(consola, "activar", new Object[] { salida });
 
-        // Entrada a la cámara: despierta al jefe (se conecta en NucleoEnemigos).
-        var zonaGO = new GameObject("Zona_Entrada_Camara");
-        zonaGO.transform.SetParent(g, false);
-        zonaGO.transform.position = new Vector3(0, 1.5f, 118);
-        var caja = zonaGO.AddComponent<BoxCollider>(); caja.isTrigger = true; caja.size = new Vector3(14f, 3f, 4f);
-        excluirNavMesh.Add(zonaGO);
-        var entrada = zonaGO.AddComponent<ZonaActivadora>();
-
-        foreach (var l in new[] { new Vector3(-18, 6f, 120), new Vector3(18, 6f, 120), new Vector3(-18, 6f, 155), new Vector3(18, 6f, 155) })
-            C.Luz(g, "Luz_Camara", l, new Color(1f, 0.3f, 0.2f), 3f, 16f);
-        C.Luz(g, "Luz_Salida", new Vector3(0, 6.5f, 158), new Color(0.35f, 1f, 0.5f), 4f, 10f);
-        return new CamaraNucleo { entrada = entrada, salida = salida };
+        foreach (var (pos, tam) in new[] { (new Vector3(0, 1.5f, 138), new Vector3(16f, 3f, 4f)), (new Vector3(39, 1.5f, 165), new Vector3(4f, 3f, 12f)) })
+        {
+            var zonaGO = new GameObject("Zona_Entrada_Camara");
+            zonaGO.transform.SetParent(g, false);
+            zonaGO.transform.position = pos;
+            var caja = zonaGO.AddComponent<BoxCollider>(); caja.isTrigger = true; caja.size = tam;
+            excluirNavMesh.Add(zonaGO);
+            entradasCamara.Add(zonaGO.AddComponent<ZonaActivadora>());
+        }
+        foreach (var p in new[] { new Vector3(-30, 6f, 140), new Vector3(30, 6f, 140), new Vector3(-30, 6f, 180), new Vector3(30, 6f, 180) })
+            LuzSector(g, "Luz_Camara", p, new Color(1f, 0.3f, 0.2f), 3f, 18f);
     }
 
     // =====================================================================
-    // Enemigos y jefe
+    // H. Zona de escape: portón con secuencia de salida
     // =====================================================================
 
-    static void NucleoEnemigos(Transform g, Transform[] patrullaRefrigeracion, Transform[] patrullaPasarelas, CamaraNucleo camara)
+    static void SectorEscape(Transform g)
     {
-        Dron(g, "Dron_Refrigeracion", new Vector3(-20, 0, 26), patrullaRefrigeracion);
-        Centinela(g, "Centinela_Pasarelas", new Vector3(10, 0, 66), patrullaPasarelas);
-        Torreta(g, "Torreta_Pasarela_1", new Vector3(22, 0, 85), 270f, true);
-        Torreta(g, "Torreta_Pasarela_2", new Vector3(14, 0, 108), 225f, true);
-        var jefe = Guardian(g, new Vector3(0, 0, 152));
-        Set(camara.entrada, "activar", new Object[] { jefe });
-        Set(camara.entrada, "mensaje", "Cámara del núcleo: algo se mueve detrás del reactor...");
+        PortonSalida(g, new Vector3(0, 0, 220.5f), null, "reactor");
+        foreach (var p in new[] { new Vector3(-10, 0, 198), new Vector3(10, 0, 206) })
+            C.Colocar(C.Prop("Cone_Big"), g, 0, p, new Vector3(0.5f, 0, 0.5f));
+        LuzSector(g, "Luz_Escape", new Vector3(0, 7f, 205), new Color(0.35f, 1f, 0.5f), 4f, 16f);
+    }
+
+    // =====================================================================
+    // Enemigos: progresión de roles por sector
+    // =====================================================================
+
+    static void NucleoEnemigos(Transform g)
+    {
+        // C y B: drones de reconocimiento que avisan a los cercanos. D y E: centinelas. F: pesado y élite. G: jefe.
+        foreach (var nombre in new[] { "Dron_Almacen", "Dron_Produccion_1", "Dron_Produccion_2" })
+        {
+            var d = Dron(g, nombre, patrullasNucleo[nombre][0].position, patrullasNucleo[nombre]);
+            Set(d.GetComponent<EnemigoPatrulla>(), "radioAlerta", 18f);
+        }
+        foreach (var nombre in new[] { "Centinela_Electrico", "Centinela_Seguridad" })
+            Centinela(g, nombre, patrullasNucleo[nombre][0].position, patrullasNucleo[nombre]);
+        CentinelaPesado(g, "Pesado_Ensamblaje", patrullasNucleo["Pesado_Ensamblaje"][0].position, patrullasNucleo["Pesado_Ensamblaje"]);
+        CentinelaElite(g, "Elite_Ensamblaje", patrullasNucleo["Elite_Ensamblaje"][0].position, patrullasNucleo["Elite_Ensamblaje"]);
+        var jefe = Guardian(g, new Vector3(0, 0, 176));
+        foreach (var zona in entradasCamara)
+        {
+            Set(zona, "activar", new Object[] { jefe });
+            Set(zona, "mensaje", "Cámara del núcleo: algo se mueve detrás del reactor...");
+        }
+    }
+
+    /// <summary>
+    /// Enemigo pesado: Enemy_Trilobite a mayor escala con placas ámbar. Lento, aguanta poco el aturdimiento y golpea
+    /// muy fuerte, pero su golpe se anuncia 1,1 s: hay que apartarse o cubrirse, el pulso solo lo para un momento.
+    /// </summary>
+    static GameObject CentinelaPesado(Transform g, string nombre, Vector3 pos, Transform[] puntos)
+    {
+        var raiz = Centinela(g, nombre, pos, puntos);
+        var v = raiz.transform.Find("Visual");
+        v.localScale = Vector3.one * 1.3f;
+        var cap = raiz.GetComponent<CapsuleCollider>(); cap.radius = 1.05f; cap.height = 2.7f; cap.center = new Vector3(0, 1.35f, 0);
+        var agente = raiz.GetComponent<NavMeshAgent>(); agente.radius = 1.05f; agente.height = 2.8f;
+        foreach (float sx in new[] { -1f, 1f })
+            Pieza(v, PrimitiveType.Sphere, "Luz_Blindaje", new Vector3(0.75f * sx, 1.55f, 0.6f), Vector3.zero, Vector3.one * 0.22f, matAmbar);
+        var ia = raiz.GetComponent<EnemigoPatrulla>();
+        Set(ia, "velocidadPatrulla", 1.8f);
+        Set(ia, "velocidadPersecucion", 3.6f);
+        Set(ia, "danio", 3);
+        Set(ia, "alcanceAtaque", 3.2f);
+        Set(ia, "preparacionAtaque", 1.1f);
+        Set(ia, "embestida", 2.6f);
+        Set(ia, "pausaTrasAtaque", 2.5f);
+        Set(ia, "duracionAturdido", 1.6f);
+        Set(ia, "inmunidadTrasAturdido", 8f);
+        Set(ia, "radioPersecucion", 14f);
+        Set(raiz.GetComponent<ModeloEnemigoAnimado>(), "velocidadCorrer", 3.6f);
+        return raiz;
+    }
+
+    /// <summary>
+    /// Élite: cuadrúpedo Enemy_QuadShell con cañones. Alterna presión cuerpo a cuerpo y disparos anunciados a media
+    /// distancia (solo con línea de visión) y avisa a otros enemigos al detectar a R-01.
+    /// </summary>
+    static GameObject CentinelaElite(Transform g, string nombre, Vector3 pos, Transform[] puntos)
+    {
+        var raiz = new GameObject(nombre);
+        raiz.transform.SetParent(g, false);
+        raiz.transform.position = pos;
+        var agente = raiz.AddComponent<NavMeshAgent>();
+        agente.radius = 1.2f; agente.height = 1.9f; agente.speed = 2.8f; agente.angularSpeed = 260f; agente.acceleration = 12f;
+        var cap = raiz.AddComponent<CapsuleCollider>();
+        cap.radius = 1.2f; cap.height = 1.9f; cap.center = new Vector3(0, 0.95f, 0);
+        var v = Hijo(raiz.transform, "Visual", Vector3.zero);
+        var modelo = InstanciarModelo(RutaQuaternius + "Modelos/Enemy_QuadShell.fbx", v, "Modelo_QuadShell", Vector3.zero, 0f, 1.25f, matQuaternius);
+        Bounds bm = AlinearAlSuelo(modelo, "Rig|Idle", pos.y);
+        var sensor = Hijo(raiz.transform, "Sensor_Vision", new Vector3(0, bm.size.y * 0.7f, bm.extents.z * 0.6f));
+        var foco = Foco(sensor, new Color(1f, 0.6f, 0.2f));
+        var chispas = Chispas(v, new Vector3(0, bm.size.y * 0.6f, 0));
+        var boca = Hijo(raiz.transform, "Boca", new Vector3(0, bm.size.y * 0.6f, bm.extents.z + 0.3f));
+        var nucleo = Pieza(v, PrimitiveType.Sphere, "Nucleo_Elite", new Vector3(0, bm.size.y * 0.75f, 0), Vector3.zero, Vector3.one * 0.45f, matNaranja != null ? matNaranja : matAmbar);
+
+        var vision = raiz.AddComponent<VisionEnemigo>();
+        Set(vision, "ojo", sensor);
+        Set(vision, "alcance", 15f);
+        Set(vision, "anguloVision", 130f);
+        var ia = raiz.AddComponent<EnemigoPatrulla>();
+        Set(ia, "puntosPatrulla", puntos);
+        Set(ia, "velocidadPatrulla", 2.8f);
+        Set(ia, "velocidadPersecucion", 5f);
+        Set(ia, "tiempoReaccion", 0.4f);
+        Set(ia, "danio", 2);
+        Set(ia, "alcanceAtaque", 2.4f);
+        Set(ia, "preparacionAtaque", 0.6f);
+        Set(ia, "embestida", 2f);
+        Set(ia, "pausaTrasAtaque", 1.6f);
+        Set(ia, "radioPersecucion", 16f);
+        Set(ia, "alcanceDisparo", 13f);
+        Set(ia, "preparacionDisparo", 0.75f);
+        Set(ia, "pausaDisparo", 2.6f);
+        Set(ia, "materialProyectil", matProyectil);
+        Set(ia, "boca", boca);
+        Set(ia, "radioAlerta", 20f);
+        Set(ia, "duracionAturdido", 2.2f);
+        Set(ia, "inmunidadTrasAturdido", 5f);
+        Set(ia, "foco", foco);
+        var anim = raiz.AddComponent<ModeloEnemigoAnimado>();
+        Set(anim, "animacion", modelo.GetComponent<Animation>());
+        var emisivos = new List<Object>(modelo.GetComponentsInChildren<Renderer>()) { nucleo.GetComponent<Renderer>() };
+        Set(anim, "emisivos", emisivos.ToArray());
+        Set(anim, "chispas", chispas);
+        Set(anim, "cuerpo", v);
+        Set(anim, "velocidadAndar", 2.8f);
+        Set(anim, "velocidadCorrer", 5f);
+        return raiz;
     }
 
     /// <summary>GUARDIAN-01: cuadrúpedo Enemy_QuadShell (Quaternius, CC0) a gran escala, con núcleo, foco y anillo de aviso.</summary>
@@ -348,17 +634,20 @@ public static partial class ConstructorFabricaAmpliada
         var objetivos = gestor.AddComponent<ObjectiveManager>();
         DefinirObjetivos(objetivos, new[]
         {
-            ("refrigeracion", "Reactiva los 3 condensadores de refrigeración con el pulso (E)", 3, false),
-            ("llave", "Consigue la llave del núcleo al final de las pasarelas del reactor", 1, false),
+            ("energia", "Restaura los 3 generadores del sector eléctrico (este) con el pulso (E)", 3, false),
+            ("tarjeta", "Consigue la tarjeta de seguridad en el almacén (oeste)", 1, false),
+            ("linea", "Arranca la línea de la nave de producción", 1, false),
+            ("seguridad", "Desbloquea el acceso al núcleo en el sector de seguridad (tras el almacén)", 1, false),
             ("guardian", "Derrota a GUARDIAN-01: usa el pulso cuando quede expuesto tras su golpe", 1, false),
-            ("reactor", "Apaga el reactor desde la consola central", 1, false),
-            ("escapar", "¡Escapa por la compuerta norte!", 1, false),
+            ("reactor", "Apaga el reactor desde la consola del núcleo", 1, false),
+            ("escapar", "¡Escapa por el portón norte!", 1, false),
+            ("grua", "Reactiva la grúa de ensamblaje: atajo directo al núcleo", 2, true),
         });
         gestor.AddComponent<RegistroColeccionables>();
         gestor.AddComponent<GameplayHUD>();
 
         var salida = C.Raiz(escena, "Exit");
-        salida.transform.position = new Vector3(0, 2.5f, 163.5f);
+        salida.transform.position = new Vector3(0, 2.5f, 223.5f);
         salida.transform.localScale = new Vector3(7f, 5f, 2f);
         var r = salida.GetComponent<Renderer>();
         if (r != null) r.enabled = false;
@@ -368,23 +657,33 @@ public static partial class ConstructorFabricaAmpliada
         {
             Set(victoria, "titulo", "¡R-01 ha detenido el reactor y ha escapado!");
             Set(victoria, "instrucciones", "Fin del juego · R para repetir el núcleo");
-            Set(victoria, "siguienteEscena", "");
+            Set(victoria, "siguienteEscena", CatalogoNiveles.Siguiente(CatalogoNiveles.EscenaNivel2));
         }
     }
 
     static void NucleoAmbiente(Scene escena, Transform nivel)
     {
-        AplicarCieloYLuz(escena, 1.2f);
+        AplicarCieloYLuz(escena, 1.5f);
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.12f, 0.1f, 0.13f);
-        RenderSettings.fogStartDistance = 30f;
-        RenderSettings.fogEndDistance = 150f;
+        RenderSettings.fogColor = ColorBruma;
+        RenderSettings.fogStartDistance = 60f;
+        RenderSettings.fogEndDistance = 320f;
         var polvo = C.Grupo(nivel, "Polvo");
-        PolvoZona(polvo, "Polvo_Acceso", new Vector3(0, 3.2f, 10), new Vector3(46, 5.5f, 18), 14f);
-        PolvoZona(polvo, "Polvo_Refrigeracion", new Vector3(0, 3.2f, 40), new Vector3(46, 5.5f, 38), 22f);
-        PolvoZona(polvo, "Polvo_Pasarelas", new Vector3(0, 3.2f, 85), new Vector3(46, 5.5f, 48), 24f);
-        PolvoZona(polvo, "Polvo_Camara", new Vector3(0, 3.2f, 135), new Vector3(46, 5.5f, 48), 24f);
+        PolvoZona(polvo, "Polvo_Almacen", new Vector3(-75, 3.2f, 30), new Vector3(56, 5.5f, 56), 20f);
+        PolvoZona(polvo, "Polvo_Produccion", new Vector3(0, 3.2f, 95), new Vector3(86, 5.5f, 66), 26f);
+        PolvoZona(polvo, "Polvo_Seguridad", new Vector3(-75, 3.2f, 95), new Vector3(56, 5.5f, 66), 18f);
+        PolvoZona(polvo, "Polvo_Ensamblaje", new Vector3(75, 3.2f, 125), new Vector3(56, 5.5f, 126), 26f);
+        PolvoZona(polvo, "Polvo_Nucleo", new Vector3(0, 3.2f, 160), new Vector3(86, 5.5f, 56), 22f);
+
+        // Complejo industrial alrededor (decorado lejano, sin colliders) para que el exterior no esté vacío.
+        var fuera = C.Grupo(nivel, "Complejo_Exterior");
+        Kenney("hangar_largeA", fuera, "Hangar_O", new Vector3(-150, 0, 60), 90f, Vector3.one * 10f);
+        Kenney("hangar_largeB", fuera, "Hangar_E", new Vector3(150, 0, 120), -90f, Vector3.one * 10f);
+        FabricaModerna(C.Grupo(fuera, "Fabrica_Sur"), new Vector3(0, 0, -45), 180f, 4, 2);
+        foreach (var p in new[] { new Vector3(-130, 0, 200), new Vector3(130, 0, 20), new Vector3(60, 0, 240) })
+            Kenney("chimney_detailed", fuera, "Chimenea", p, 0f, new Vector3(9f, 15f, 9f));
+        foreach (var c in fuera.GetComponentsInChildren<Collider>(true)) c.enabled = false;
 
         var gestor = C.Raiz(escena, "GestorNivel");
         gestor.AddComponent<MenuPausa>();

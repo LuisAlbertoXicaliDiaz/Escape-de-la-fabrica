@@ -12,6 +12,9 @@ public static class EstiloUI
 {
     public static readonly Color Cian = new Color(0.3f, 0.9f, 1f);
     public static readonly Color Ambar = new Color(1f, 0.68f, 0.2f);
+    public static readonly Color Verde = new Color(0.45f, 1f, 0.55f);
+    public static readonly Color Violeta = new Color(0.72f, 0.5f, 1f);
+    public static readonly Color Rojo = new Color(1f, 0.38f, 0.32f);
     public static readonly Color Fondo = new Color(0.03f, 0.06f, 0.09f, 0.88f);
     public static readonly Color FondoBoton = new Color(0.07f, 0.12f, 0.16f, 0.95f);
     public static readonly Color TextoClaro = new Color(0.88f, 0.95f, 1f);

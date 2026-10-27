@@ -141,32 +141,62 @@ public class VictoryScreen : MonoBehaviour
 
         Font fuente = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-        CrearTexto("Titulo", titulo, 72, colorTitulo, fuente, new Vector2(0f, 60f));
-        CrearTexto("Instrucciones", instrucciones, 40, colorInstrucciones, fuente, new Vector2(0f, -60f));
+        // Tarjeta central: icono de logro, título (con ajuste de línea) y las teclas disponibles.
+        GameObject tarjeta = new GameObject("Tarjeta", typeof(RectTransform), typeof(Image));
+        tarjeta.transform.SetParent(panel.transform, false);
+        RectTransform rt = tarjeta.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = new Vector2(1240f, 560f);
+        Image fondoTarjeta = tarjeta.GetComponent<Image>();
+        fondoTarjeta.sprite = IconosHUD.Panel; fondoTarjeta.type = Image.Type.Sliced;
+        fondoTarjeta.color = new Color(0.03f, 0.06f, 0.09f, 0.92f);
+        CrearImagen(tarjeta.transform, "Franja", null, colorTitulo, new Vector2(0f, 270f), new Vector2(1180f, 5f));
+        CrearImagen(tarjeta.transform, "Icono", IconosHUD.Check, new Color(0.45f, 1f, 0.55f), new Vector2(0f, 190f), new Vector2(84f, 84f));
+
+        CrearTexto("Titulo", titulo, 64, colorTitulo, fuente, new Vector2(0f, 80f), tarjeta.transform, FontStyle.Bold);
+        CrearTexto("Instrucciones", instrucciones, 36, colorInstrucciones, fuente, new Vector2(0f, -40f), tarjeta.transform);
         if (Application.CanStreamedLevelBeLoaded(escenaMenu))
-            CrearTexto("InstruccionesMenu", instruccionesMenu, 30, new Color(1f, 1f, 1f, 0.7f), fuente, new Vector2(0f, -130f));
+            CrearTexto("InstruccionesMenu", instruccionesMenu, 28, new Color(1f, 1f, 1f, 0.7f), fuente, new Vector2(0f, -110f), tarjeta.transform);
         if (HaySiguiente)
-            CrearTexto("InstruccionesSiguiente", instruccionesSiguiente, 40, new Color(0.3f, 0.9f, 1f, 1f), fuente, new Vector2(0f, -200f));
+            CrearTexto("InstruccionesSiguiente", instruccionesSiguiente, 40, new Color(0.3f, 0.9f, 1f, 1f), fuente, new Vector2(0f, -190f), tarjeta.transform, FontStyle.Bold);
     }
 
-    private void CrearTexto(string nombre, string contenido, int tamano, Color color, Font fuente, Vector2 posicion)
+    private void CrearImagen(Transform padre, string nombre, Sprite sprite, Color color, Vector2 posicion, Vector2 tam)
+    {
+        GameObject objeto = new GameObject(nombre, typeof(RectTransform), typeof(Image));
+        objeto.transform.SetParent(padre, false);
+        RectTransform rect = objeto.GetComponent<RectTransform>();
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = tam;
+        rect.anchoredPosition = posicion;
+        Image img = objeto.GetComponent<Image>();
+        img.sprite = sprite; img.color = color; img.raycastTarget = false;
+    }
+
+    private void CrearTexto(string nombre, string contenido, int tamano, Color color, Font fuente, Vector2 posicion, Transform padre, FontStyle estilo = FontStyle.Normal)
     {
         GameObject objeto = new GameObject(nombre, typeof(RectTransform), typeof(Text));
-        objeto.transform.SetParent(panel.transform, false);
+        objeto.transform.SetParent(padre, false);
 
         RectTransform rect = objeto.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0f, 0.5f);
-        rect.anchorMax = new Vector2(1f, 0.5f);
-        rect.sizeDelta = new Vector2(0f, tamano * 1.5f);
+        rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.sizeDelta = new Vector2(1140f, tamano * 1.4f);
         rect.anchoredPosition = posicion;
 
         Text texto = objeto.GetComponent<Text>();
         texto.text = contenido;
         texto.font = fuente;
         texto.fontSize = tamano;
+        texto.fontStyle = estilo;
         texto.color = color;
         texto.alignment = TextAnchor.MiddleCenter;
-        texto.horizontalOverflow = HorizontalWrapMode.Overflow;
+        // Ajuste de línea; si aun así no cabe, el tamaño se reduce (títulos largos en pantallas estrechas).
+        texto.horizontalOverflow = HorizontalWrapMode.Wrap;
+        texto.verticalOverflow = VerticalWrapMode.Truncate;
+        texto.resizeTextForBestFit = true;
+        texto.resizeTextMinSize = Mathf.RoundToInt(tamano * 0.6f);
+        texto.resizeTextMaxSize = tamano;
+        objeto.AddComponent<Shadow>().effectColor = new Color(0f, 0f, 0f, 0.7f);
     }
 
     private static void Estirar(RectTransform rect)

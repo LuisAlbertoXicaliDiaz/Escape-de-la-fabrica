@@ -205,56 +205,62 @@ public static partial class ConstructorFabricaAmpliada
     }
 
     /// <summary>Portón grande en el marco de la salida norte, balizas, pantallas, cartel y zona de acceso.</summary>
-    static void PortonSalidaNorte(Transform g)
+    static void PortonSalidaNorte(Transform g) => PortonSalida(g, new Vector3(40, 0, 190.5f), secuencia, "");
+
+    /// <summary>
+    /// Portón de salida en un marco de muro orientado en X (centro del hueco en "c"): balizas, pantallas,
+    /// franjas, cartel de neón "SALIDA", efectos y zona de acceso con SalidaFinal. Se abre con la evacuación
+    /// activa (nivel 1) o con un objetivo completado (nivel 2).
+    /// </summary>
+    static void PortonSalida(Transform g, Vector3 c, SecuenciaEscape sec, string objetivoRequerido)
     {
-        var porton = Porton(g, "Porton_Salida", new Vector3(40, 0, 190.5f), 0f, -0.25f);
+        var porton = Porton(g, "Porton_Salida", c, 0f, -0.25f);
         var compuerta = porton.GetComponent<CompuertaDeslizante>();
         Set(compuerta, "duracion", 3.5f);
+        float zf = c.z - 0.9f; // cara del muro del lado del jugador
 
-        // Balizas giratorias a ambos lados del marco y pantallas de estado.
         var balizas = new System.Collections.Generic.List<Object>();
         var pantallas = new System.Collections.Generic.List<Object>();
-        foreach (float x in new[] { 34.6f, 45.4f })
+        foreach (float dx in new[] { -5.4f, 5.4f })
         {
-            Caja(g, "Carcasa_Baliza", new Vector3(x, 6.2f, 189.6f), new Vector3(0.5f, 0.35f, 0.5f), 0, matMetalOscuro);
+            float x = c.x + dx;
+            Caja(g, "Carcasa_Baliza", new Vector3(x, 6.2f, zf), new Vector3(0.5f, 0.35f, 0.5f), 0, matMetalOscuro);
             var cupula = Esfera(g, "Cupula_Baliza", Vector3.zero, 0.4f, matRojo);
-            cupula.transform.position = new Vector3(x, 6.55f, 189.6f);
+            cupula.transform.position = new Vector3(x, 6.55f, zf);
             pantallas.Add(cupula.GetComponent<Renderer>());
             var foco = new GameObject("Baliza").AddComponent<Light>();
             foco.transform.SetParent(g, false);
-            foco.transform.position = new Vector3(x, 6.6f, 189.4f);
+            foco.transform.position = new Vector3(x, 6.6f, zf - 0.2f);
             foco.type = LightType.Spot; foco.spotAngle = 50f; foco.range = 14f; foco.intensity = 3f; foco.color = Color.red;
             foco.shadows = LightShadows.None;
             balizas.Add(foco);
-            Caja(g, "Marco_Pantalla", new Vector3(x, 2.6f, 189.9f), new Vector3(1.3f, 0.9f, 0.12f), 0, matMetalOscuro);
-            pantallas.Add(Caja(g, "Pantalla_Acceso", new Vector3(x, 2.6f, 189.82f), new Vector3(1.05f, 0.62f, 0.05f), 0, matRojo).GetComponent<Renderer>());
-            FranjaPeligro(g, new Vector3(x, 0.75f, 189.88f), 1.6f, 1.2f);
+            Caja(g, "Marco_Pantalla", new Vector3(x, 2.6f, zf + 0.3f), new Vector3(1.3f, 0.9f, 0.12f), 0, matMetalOscuro);
+            pantallas.Add(Caja(g, "Pantalla_Acceso", new Vector3(x, 2.6f, zf + 0.22f), new Vector3(1.05f, 0.62f, 0.05f), 0, matRojo).GetComponent<Renderer>());
+            FranjaPeligro(g, new Vector3(x, 0.75f, zf + 0.28f), 1.6f, 1.2f);
         }
-        // Cartel "SALIDA" de tubos de neón verdes sobre una placa oscura.
-        Caja(g, "Fondo_Cartel", new Vector3(40, 7.4f, 189.66f), new Vector3(5.4f, 1.5f, 0.1f), 0, matMetalOscuro);
-        CartelNeon(g, "SALIDA", new Vector3(40, 7.4f, 189.56f), 0.22f, matVerde);
+        Caja(g, "Fondo_Cartel", new Vector3(c.x, 7.4f, zf + 0.06f), new Vector3(5.4f, 1.5f, 0.1f), 0, matMetalOscuro);
+        CartelNeon(g, "SALIDA", new Vector3(c.x, 7.4f, zf - 0.04f), 0.22f, matVerde);
 
-        // Vapor y chispas que se disparan al abrir.
         var efectos = new System.Collections.Generic.List<Object>
         {
-            Particulas(g, "Vapor_Porton_I", new Vector3(36.8f, 0.2f, 189.5f), new Color(0.9f, 0.92f, 0.95f, 0.5f), 40f, 3f, 1.2f, 0.9f, new Vector3(0.6f, 0.1f, 0.6f)),
-            Particulas(g, "Vapor_Porton_D", new Vector3(43.2f, 0.2f, 189.5f), new Color(0.9f, 0.92f, 0.95f, 0.5f), 40f, 3f, 1.2f, 0.9f, new Vector3(0.6f, 0.1f, 0.6f)),
-            Chispas(g, new Vector3(40, 5.8f, 189.5f) - g.position),
+            Particulas(g, "Vapor_Porton_I", new Vector3(c.x - 3.2f, 0.2f, zf - 0.1f), new Color(0.9f, 0.92f, 0.95f, 0.5f), 40f, 3f, 1.2f, 0.9f, new Vector3(0.6f, 0.1f, 0.6f)),
+            Particulas(g, "Vapor_Porton_D", new Vector3(c.x + 3.2f, 0.2f, zf - 0.1f), new Color(0.9f, 0.92f, 0.95f, 0.5f), 40f, 3f, 1.2f, 0.9f, new Vector3(0.6f, 0.1f, 0.6f)),
+            Chispas(g, new Vector3(c.x, 5.8f, zf - 0.1f) - g.position),
         };
 
-        // Zona de acceso: al entrar con la evacuación activa se concede el acceso y se abre el portón.
         var zona = new GameObject("Zona_Acceso_Salida");
         zona.transform.SetParent(g, false);
-        zona.transform.position = new Vector3(40, 1.5f, 184.5f);
+        zona.transform.position = new Vector3(c.x, 1.5f, c.z - 6f);
         var caja = zona.AddComponent<BoxCollider>(); caja.isTrigger = true; caja.size = new Vector3(14f, 3f, 9f);
         excluirNavMesh.Add(zona);
         var salida = zona.AddComponent<SalidaFinal>();
         Set(salida, "porton", compuerta);
-        Set(salida, "secuencia", secuencia);
+        Set(salida, "secuencia", sec);
+        Set(salida, "objetivoRequerido", objetivoRequerido);
         Set(salida, "balizas", balizas.ToArray());
         Set(salida, "pantallas", pantallas.ToArray());
         Set(salida, "efectos", efectos.ToArray());
-        C.Informe.Add("Salida norte: portón con secuencia de acceso (SalidaFinal) y ExitTrigger detrás del portón.");
+        C.Informe.Add("Salida: portón con secuencia de acceso (SalidaFinal) en " + c + ".");
     }
 
     /// <summary>Panel de franjas diagonales amarillas y negras con marco.</summary>

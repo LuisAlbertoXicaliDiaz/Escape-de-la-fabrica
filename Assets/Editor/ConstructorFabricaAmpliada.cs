@@ -597,7 +597,7 @@ public static partial class ConstructorFabricaAmpliada
         ConfigurarJugador(escena);
         // Al ganar, la pantalla de victoria ofrece pasar al segundo nivel (el Núcleo).
         var victoria = Object.FindAnyObjectByType<VictoryScreen>();
-        if (victoria != null) Set(victoria, "siguienteEscena", Path.GetFileNameWithoutExtension(EscenaNucleo));
+        if (victoria != null) Set(victoria, "siguienteEscena", CatalogoNiveles.Siguiente(CatalogoNiveles.EscenaNivel1));
 
         var gestor = C.Raiz(escena, "GestorNivel");
         var objetivos = gestor.AddComponent<ObjectiveManager>();
@@ -1123,6 +1123,7 @@ public static partial class ConstructorFabricaAmpliada
                 for (int k = 0; k < arr.Length; k++) p.GetArrayElementAtIndex(k).objectReferenceValue = arr[k];
                 break;
             case Object ob: p.objectReferenceValue = ob; break;
+            case null when p.propertyType == SerializedPropertyType.ObjectReference: p.objectReferenceValue = null; break;
             default: throw new Exception("Tipo no soportado para " + campo);
         }
         so.ApplyModifiedPropertiesWithoutUndo();

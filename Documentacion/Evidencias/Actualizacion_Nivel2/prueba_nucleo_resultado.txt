@@ -1,0 +1,67 @@
+[PRUEBA] OK   Al entrar en el núcleo GUARDIAN-01 despierta (Persecucion)
+[PRUEBA] OK   Cada enemigo tiene su prioridad de evitación (no se atascan juntos)
+[PRUEBA] OK   Cada golpe se anuncia con el anillo de aviso (6 golpes)
+[PRUEBA] OK   Centinela_Electrico ataca a R-01 en el punto más lejano de su ruta (estado Persecucion, R-01 en (96.0, 1.1, 52.0), enemigo en (96.0, 0.1, 52.0))
+[PRUEBA] OK   Centinela_Electrico: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Centinela_Seguridad ataca a R-01 en el punto más lejano de su ruta (estado Persecucion, R-01 en (-70.0, 1.1, 70.0), enemigo en (-70.0, 0.1, 70.0))
+[PRUEBA] OK   Centinela_Seguridad: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Con el reactor apagado el portón de escape se abre (Abierta)
+[PRUEBA] OK   Con energía se abre la nave de producción
+[PRUEBA] OK   Con la línea en marcha se abre la planta de ensamblaje
+[PRUEBA] OK   Con la seguridad desbloqueada se abre el núcleo desde producción
+[PRUEBA] OK   Con la tarjeta se abre el sector de seguridad
+[PRUEBA] OK   Con línea de visión la élite dispara (1)
+[PRUEBA] OK   Cruzar el portón de escape da la victoria final
+[PRUEBA] OK   Del patio se pasa al almacén por el oeste (x=-46.1)
+[PRUEBA] OK   Del patio se pasa al sector eléctrico por el este (x=46.1)
+[PRUEBA] OK   Dron_Almacen ataca a R-01 en el punto más lejano de su ruta (estado Persecucion, R-01 en (-75.0, 1.1, 8.0), enemigo en (-75.0, 2.3, 8.0))
+[PRUEBA] OK   Dron_Almacen: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Dron_Produccion_1 ataca a R-01 en el punto más lejano de su ruta (estado Persecucion, R-01 en (38.0, 1.1, 95.0), enemigo en (38.0, 2.3, 95.0))
+[PRUEBA] OK   Dron_Produccion_1: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Dron_Produccion_2 ataca a R-01 en el punto más lejano de su ruta (estado Persecucion, R-01 en (-36.0, 1.1, 126.0), enemigo en (-36.0, 2.3, 126.0))
+[PRUEBA] OK   Dron_Produccion_2: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   El atajo de la grúa empieza cerrado
+[PRUEBA] OK   El atajo no se abre desde producción
+[PRUEBA] OK   El atajo se abre desde el sector de seguridad
+[PRUEBA] OK   El dron que detecta a R-01 avisa al cercano, que va a investigar (Investigacion)
+[PRUEBA] OK   El escudo absorbe el pulso fuera de la exposición (vida 6)
+[PRUEBA] OK   El panel de seguridad desbloquea el núcleo y apaga las torretas del sector
+[PRUEBA] OK   El portón de salida no se abre sin apagar el reactor
+[PRUEBA] OK   El pulso en la exposición derrota a GUARDIAN-01
+[PRUEBA] OK   Elite_Ensamblaje ataca a R-01 en el punto más lejano de su ruta (estado Persecucion, R-01 en (70.0, 1.1, 182.0), enemigo en (70.9, 0.1, 176.1))
+[PRUEBA] OK   Elite_Ensamblaje: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   En la fase 2 lanza ráfagas de proyectiles (3)
+[PRUEBA] OK   Enemigos y jefe sobre el NavMesh
+[PRUEBA] OK   GUARDIAN-01 empieza dormido
+[PRUEBA] OK   HUD muestra el primer objetivo: Restaura los 3 generadores del sector eléctrico (este) con el pulso (E)   0/3
+[PRUEBA] OK   Hay menú de pausa y música
+[PRUEBA] OK   Hay un enemigo pesado y uno élite en la planta de ensamblaje
+[PRUEBA] OK   La consola apaga el reactor tras derrotar al jefe
+[PRUEBA] OK   La consola arranca la línea de producción
+[PRUEBA] OK   La grúa abre el atajo de ensamblaje al núcleo
+[PRUEBA] OK   La pasarela de producción sostiene a R-01 (y=3.08)
+[PRUEBA] OK   La plataforma alta (4 m) sostiene a R-01 (y=5.08)
+[PRUEBA] OK   La plataforma de la tarjeta sostiene a R-01 (y=3.08)
+[PRUEBA] OK   La tarjeta se recoge en la plataforma del almacén
+[PRUEBA] OK   La élite prepara un disparo anunciado a media distancia (Disparo)
+[PRUEBA] OK   Los 3 generadores restauran la energía (3/3)
+[PRUEBA] OK   Los 8 sectores tienen suelo navegable (8/8)
+[PRUEBA] OK   Los dos nodos reactivan la grúa (2/2)
+[PRUEBA] OK   Los enemigos lejanos no reciben el aviso
+[PRUEBA] OK   Nivel 2: 3 drones, 2 centinelas, pesado, élite, 2 torretas y GUARDIAN-01 (7/2)
+[PRUEBA] OK   Pantalla de victoria final (sin siguiente nivel)
+[PRUEBA] OK   Pesado_Ensamblaje ataca a R-01 en el punto más lejano de su ruta (estado Persecucion, R-01 en (56.0, 1.1, 128.0), enemigo en (56.0, 0.1, 128.0))
+[PRUEBA] OK   Pesado_Ensamblaje: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Punto de control a la entrada del núcleo
+[PRUEBA] OK   R-01 aparece apoyado en el patio de entrada: (0.00, 1.08, 5.00)
+[PRUEBA] OK   Saliendo del anillo se esquiva el golpe en área
+[PRUEBA] OK   Sin arrancar la línea la planta de ensamblaje sigue cerrada
+[PRUEBA] OK   Sin desbloquear la seguridad el núcleo sigue cerrado
+[PRUEBA] OK   Sin energía la nave de producción sigue cerrada
+[PRUEBA] OK   Sin errores ni excepciones en la consola durante la prueba (0)
+[PRUEBA] OK   Sin línea de visión la élite cancela el disparo
+[PRUEBA] OK   Sin tarjeta el sector de seguridad sigue cerrado
+[PRUEBA] OK   Suena la música de combate
+[PRUEBA] OK   Tras caer, R-01 reaparece a la entrada y el jefe se reinicia dormido
+[PRUEBA] OK   Volver a entrar lo despierta de nuevo
+[PRUEBA] RESULTADO ok=66 fallos=0

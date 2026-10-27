@@ -87,7 +87,9 @@ public static partial class ConstructorFabricaAmpliada
         var robot = (GameObject)PrefabUtility.InstantiatePrefab(robotPrefab);
         robot.name = "R01_Menu";
         robot.transform.localScale = Vector3.one * 20f; // la misma escala que tiene en las escenas de juego
-        robot.transform.SetPositionAndRotation(new Vector3(1.6f, 0f, 0.4f), Quaternion.Euler(0, 200, 0));
+        // R-01 mira a la cámara (posición inicial de la órbita) en tres cuartos; su cara es el +Z local del modelo.
+        Vector3 posRobot = new Vector3(1.6f, 0f, 0.4f), aCamara = PosicionOrbitaMenu() - posRobot;
+        robot.transform.SetPositionAndRotation(posRobot, Quaternion.Euler(0, Mathf.Atan2(aCamara.x, aCamara.z) * Mathf.Rad2Deg + 15f, 0));
         foreach (var demo in robot.GetComponentsInChildren<RobotFreeAnim>(true)) demo.enabled = false;
         var bRobot = C.Medir(robot);
         robot.transform.position += Vector3.up * (0f - bRobot.min.y);
@@ -140,8 +142,7 @@ public static partial class ConstructorFabricaAmpliada
         Set(orbita, "velocidadGrados", 5f);
         Set(orbita, "desplazamientoMirada", new Vector3(0f, 2.4f, 0f));
         // Posición inicial = la de la órbita en t = 0 (así la vista del editor coincide con la del juego).
-        float a0 = 200f * Mathf.Deg2Rad;
-        camara.transform.position = new Vector3(-1.2f + Mathf.Sin(a0) * 10.5f, 2.2f, 1.5f + Mathf.Cos(a0) * 10.5f);
+        camara.transform.position = PosicionOrbitaMenu();
         camara.transform.LookAt(new Vector3(-1.2f, 2.4f, 1.5f));
 
         var menu = new GameObject("Menu");
@@ -157,6 +158,73 @@ public static partial class ConstructorFabricaAmpliada
         OrdenarBuildSettings();
         C.Informe.Add("Escena guardada: " + EscenaMenu);
         Debug.Log("[ConstructorMenu] " + string.Join("\n", C.Informe));
+    }
+
+    static Vector3 PosicionOrbitaMenu()
+    {
+        float a0 = 200f * Mathf.Deg2Rad;
+        return new Vector3(-1.2f + Mathf.Sin(a0) * 10.5f, 2.2f, 1.5f + Mathf.Cos(a0) * 10.5f);
+    }
+
+    /// <summary>
+    /// Actualiza el menú existente sin reconstruirlo (conserva los cambios hechos a mano en la escena): vuelve a
+    /// configurar los estilos del R-01 del decorado y genera las vistas previas de los niveles.
+    /// Menú: Escape de la Fabrica > Actualizar Menú (estilos y vistas previas)
+    /// </summary>
+    [MenuItem("Escape de la Fabrica/Actualizar Menú (estilos y vistas previas)")]
+    public static void ActualizarMenu()
+    {
+        if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+        GenerarVistasPrevias();
+        var escena = EditorSceneManager.OpenScene(EscenaMenu, OpenSceneMode.Single);
+        var menu = Object.FindAnyObjectByType<MenuPrincipal>();
+        var robot = GameObject.Find("R01_Menu");
+        if (menu == null || robot == null) throw new System.Exception("La escena del menú no tiene MenuPrincipal o R01_Menu");
+        Set(menu, "apariencia", ConfigurarAparienciaRobot(robot));
+        EditorSceneManager.MarkSceneDirty(escena);
+        EditorSceneManager.SaveScene(escena);
+        Debug.Log("[ConstructorMenu] Menú actualizado. " + string.Join("\n", C.Informe));
+    }
+
+    const string CarpetaVistas = "Assets/Escape_Fabrica_Generado/Resources/Previews";
+
+    /// <summary>Fotografía cada nivel desde un punto representativo y guarda la imagen como Sprite (Resources/Previews).</summary>
+    static void GenerarVistasPrevias()
+    {
+        CrearCarpeta(CarpetaVistas);
+        var vistas = new[]
+        {
+            (Escena, "Nivel1", new Vector3(20, 4.5f, 133), new Vector3(28, 2f, 175)),
+            (EscenaNucleo, "Nivel2", new Vector3(50, 5f, 6), new Vector3(85, 1.5f, 35)),
+        };
+        foreach (var (escena, nombre, desde, hacia) in vistas)
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(escena) == null) continue;
+            EditorSceneManager.OpenScene(escena, OpenSceneMode.Single);
+            var rt = new RenderTexture(768, 432, 24) { hideFlags = HideFlags.DontSave };
+            var cam = new GameObject("CamVistaPrevia").AddComponent<Camera>();
+            cam.fieldOfView = 60; cam.farClipPlane = 800; cam.nearClipPlane = 0.05f;
+            cam.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            cam.targetTexture = rt;
+            cam.transform.position = desde; cam.transform.LookAt(hacia);
+            cam.Render();
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0); tex.Apply();
+            RenderTexture.active = null;
+            string ruta = CarpetaVistas + "/" + nombre + ".png";
+            System.IO.File.WriteAllBytes(ruta, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            Object.DestroyImmediate(cam.gameObject);
+            rt.Release();
+            AssetDatabase.ImportAsset(ruta);
+            var imp = (TextureImporter)AssetImporter.GetAtPath(ruta);
+            imp.textureType = TextureImporterType.Sprite;
+            imp.spriteImportMode = SpriteImportMode.Single;
+            imp.mipmapEnabled = false;
+            imp.SaveAndReimport();
+            C.Informe.Add("Vista previa: " + ruta);
+        }
     }
 
     /// <summary>Deja las escenas del juego en orden: menú, nivel ampliado, sala de mantenimiento y SampleScene.</summary>

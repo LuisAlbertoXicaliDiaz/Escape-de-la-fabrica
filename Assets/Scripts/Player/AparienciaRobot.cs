@@ -14,6 +14,8 @@ public class AparienciaRobot : MonoBehaviour
         public string nombre;
         public Material cuerpo;
         public Material ojos;
+        public string descripcion;
+        public Color colorBase, colorAcento, colorOjos; // muestras del selector del menú
     }
 
     [SerializeField] private Estilo[] estilos;
@@ -24,6 +26,7 @@ public class AparienciaRobot : MonoBehaviour
 
     public int Cantidad => estilos != null ? estilos.Length : 0;
     public string Nombre(int i) => estilos[Mathf.Clamp(i, 0, Cantidad - 1)].nombre;
+    public Estilo Datos(int i) => estilos[Mathf.Clamp(i, 0, Cantidad - 1)];
     public int EstiloActual { get; private set; } = -1;
 
     private void OnEnable()

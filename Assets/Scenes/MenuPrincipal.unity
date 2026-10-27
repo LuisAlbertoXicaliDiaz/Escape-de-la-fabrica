@@ -9473,24 +9473,69 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AparienciaRobot
   estilos:
-  - nombre: Original
+  - nombre: Industrial original
     cuerpo: {fileID: 2100000, guid: 9f2645559b8b14773b709fbd9bd6e2ff, type: 2}
     ojos: {fileID: 2100000, guid: 7133b9e71424caa40966128552ca9561, type: 2}
-  - nombre: Grafito
-    cuerpo: {fileID: 2100000, guid: 205276a8efc13c24bbe737bf4c88ae05, type: 2}
-    ojos: {fileID: 2100000, guid: 9195b22e14078b941aebafdb5251d632, type: 2}
-  - nombre: Seguridad
-    cuerpo: {fileID: 2100000, guid: a6ed4b329bcd4ad44a9cbde588f3cd47, type: 2}
-    ojos: {fileID: 2100000, guid: afd1ba8fe320b964e8738c98dc80c656, type: 2}
-  - nombre: "Carmes\xED"
-    cuerpo: {fileID: 2100000, guid: 3c4a39c0264dc8d4d80fc6559ba7e6c6, type: 2}
-    ojos: {fileID: 2100000, guid: 82439dacae00454498b2798daaf80289, type: 2}
-  - nombre: "\xC1rtico"
-    cuerpo: {fileID: 2100000, guid: 1ec5a6b1d0db7df4f83e1b53f6bcdfd7, type: 2}
-    ojos: {fileID: 2100000, guid: 6b64cf9c47fe96840a73c42950051c45, type: 2}
-  - nombre: Bosque
-    cuerpo: {fileID: 2100000, guid: 9ebd8e44640247446aafe884677a6aae, type: 2}
-    ojos: {fileID: 2100000, guid: 208d63a2563f1e3438271a0bcb3b88fc, type: 2}
+    descripcion: "El acabado de f\xE1brica: casco blanco y franjas naranjas."
+    colorBase: {r: 1, g: 1, b: 1, a: 1}
+    colorAcento: {r: 1, g: 0.4, b: 0, a: 1}
+    colorOjos: {r: 0, g: 1, b: 0.87, a: 1}
+  - nombre: "Cian tecnol\xF3gico"
+    cuerpo: {fileID: 2100000, guid: 3aecdda00f5aadf4cb8d27d62226a50d, type: 2}
+    ojos: {fileID: 2100000, guid: b38c9cbeaba574246a72f478d2160565, type: 2}
+    descripcion: Grafito con detalles y ojos cian.
+    colorBase: {r: 0.16, g: 0.2, b: 0.25, a: 1}
+    colorAcento: {r: 0.2, g: 0.85, b: 1, a: 1}
+    colorOjos: {r: 0.3, g: 0.9, b: 1, a: 1}
+  - nombre: Rojo de combate
+    cuerpo: {fileID: 2100000, guid: b79b4623ac5e65a49843a14916903d36, type: 2}
+    ojos: {fileID: 2100000, guid: f3f6879ae5545f1489fe7ff226eba9d3, type: 2}
+    descripcion: Rojo intenso con franjas blancas.
+    colorBase: {r: 0.62, g: 0.08, b: 0.07, a: 1}
+    colorAcento: {r: 0.92, g: 0.92, b: 0.9, a: 1}
+    colorOjos: {r: 1, g: 0.85, b: 0.75, a: 1}
+  - nombre: Naranja de seguridad
+    cuerpo: {fileID: 2100000, guid: 0d487aed12be4444aad606cf77cf4138, type: 2}
+    ojos: {fileID: 2100000, guid: 2001266f01e7492429952e68e9b00d9e, type: 2}
+    descripcion: Naranja de alta visibilidad y negro.
+    colorBase: {r: 1, g: 0.5, b: 0.08, a: 1}
+    colorAcento: {r: 0.08, g: 0.08, b: 0.09, a: 1}
+    colorOjos: {r: 1, g: 0.75, b: 0.2, a: 1}
+  - nombre: Blanco de laboratorio
+    cuerpo: {fileID: 2100000, guid: f2033d3adc792214caa92ed4e5706fdf, type: 2}
+    ojos: {fileID: 2100000, guid: 0ba40cc6cc3cc4d4b99d7670d4271b29, type: 2}
+    descripcion: Blanco limpio con acentos azules.
+    colorBase: {r: 0.93, g: 0.95, b: 0.97, a: 1}
+    colorAcento: {r: 0.25, g: 0.55, b: 0.95, a: 1}
+    colorOjos: {r: 0.45, g: 0.75, b: 1, a: 1}
+  - nombre: "Negro t\xE1ctico"
+    cuerpo: {fileID: 2100000, guid: 46f12a472e97f5d45b51fbffc1c1f1a5, type: 2}
+    ojos: {fileID: 2100000, guid: 61e0d0ad44b497e4fa806c2601abae53, type: 2}
+    descripcion: Negro mate, gris acero y ojos rojos.
+    colorBase: {r: 0.09, g: 0.09, b: 0.1, a: 1}
+    colorAcento: {r: 0.45, g: 0.48, b: 0.5, a: 1}
+    colorOjos: {r: 1, g: 0.25, b: 0.2, a: 1}
+  - nombre: "Verde energ\xE9tico"
+    cuerpo: {fileID: 2100000, guid: de4bf748c7436e540a46d1b6900274e0, type: 2}
+    ojos: {fileID: 2100000, guid: a2a38a4e67aa36b4e8373d322ef6ed3f, type: 2}
+    descripcion: "Verde oliva con energ\xEDa lima."
+    colorBase: {r: 0.18, g: 0.3, b: 0.16, a: 1}
+    colorAcento: {r: 0.55, g: 1, b: 0.25, a: 1}
+    colorOjos: {r: 0.55, g: 1, b: 0.3, a: 1}
+  - nombre: Violeta futurista
+    cuerpo: {fileID: 2100000, guid: 79492a2e893579246a7e52821ad1577d, type: 2}
+    ojos: {fileID: 2100000, guid: 993a9f2c8a1814e439dc439828d9f12d, type: 2}
+    descripcion: "Violeta profundo con ne\xF3n magenta."
+    colorBase: {r: 0.3, g: 0.14, b: 0.5, a: 1}
+    colorAcento: {r: 1, g: 0.35, b: 0.85, a: 1}
+    colorOjos: {r: 0.95, g: 0.45, b: 1, a: 1}
+  - nombre: Dorado especial
+    cuerpo: {fileID: 2100000, guid: 24a8df3e7f0a6654f95970cfa8b1f17e, type: 2}
+    ojos: {fileID: 2100000, guid: 9be02c6ea3b1bae4b90aa621bcb74e0b, type: 2}
+    descripcion: "Edici\xF3n especial en oro y negro."
+    colorBase: {r: 0.85, g: 0.66, b: 0.2, a: 1}
+    colorAcento: {r: 0.12, g: 0.1, b: 0.08, a: 1}
+    colorOjos: {r: 1, g: 0.9, b: 0.55, a: 1}
   cristalVisor: {fileID: 2100000, guid: 6d7b93dcd700958488dc4c150eb9bff9, type: 2}
   rendCuerpo:
   - {fileID: 1209647133}

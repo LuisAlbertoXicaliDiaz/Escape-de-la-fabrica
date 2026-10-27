@@ -91,6 +91,7 @@ public class ModeloEnemigoAnimado : MonoBehaviour
                     Ritmo(velocidad / velocidadCorrer);
                     break;
                 case EnemigoPatrulla.Estado.Ataque:
+                case EnemigoPatrulla.Estado.Disparo:
                     Reproducir(cargar, 0.1f);
                     break;
                 case EnemigoPatrulla.Estado.Alerta:
@@ -116,10 +117,11 @@ public class ModeloEnemigoAnimado : MonoBehaviour
         bool aturdido = estado == EnemigoPatrulla.Estado.Aturdido;
         Color color = estado == EnemigoPatrulla.Estado.Persecucion ? PintorEmisivo.Rojo
                     : estado == EnemigoPatrulla.Estado.Ataque ? Color.white
+                    : estado == EnemigoPatrulla.Estado.Disparo ? PintorEmisivo.Ambar
                     : estado == EnemigoPatrulla.Estado.Alerta || estado == EnemigoPatrulla.Estado.Investigacion ? PintorEmisivo.Ambar
                     : PintorEmisivo.Cian;
         float intensidad = aturdido ? (Mathf.Repeat(t, 0.25f) < 0.06f ? 3f : 0.15f)
-                         : estado == EnemigoPatrulla.Estado.Ataque ? (Mathf.Repeat(t, 0.16f) < 0.1f ? 7f : 1.5f)
+                         : estado == EnemigoPatrulla.Estado.Ataque || estado == EnemigoPatrulla.Estado.Disparo ? (Mathf.Repeat(t, 0.16f) < 0.1f ? 7f : 1.5f)
                          : estado == EnemigoPatrulla.Estado.Persecucion ? 4f + Mathf.Sin(t * 12f) * 1.5f
                          : 2.5f;
         PintorEmisivo.AplicarEmision(emisivos, color, intensidad);

@@ -39,6 +39,21 @@ public static class IconosHUD
     /// <summary>Rombo (objetivo).</summary>
     public static Sprite Rombo => Obtener("rombo", 32, 32, (x, y) => Relleno(Mathf.Abs(x - 16) + Mathf.Abs(y - 16) - 13f));
 
+    /// <summary>Círculo (ojos en las muestras de estilo, puntos de estado).</summary>
+    public static Sprite Circulo => Obtener("circulo", 32, 32, (x, y) => Relleno(new Vector2(x - 16, y - 16).magnitude - 14f));
+
+    /// <summary>Triángulo de aviso con signo de exclamación (mensajes de peligro y bloqueo).</summary>
+    public static Sprite Aviso => Obtener("aviso", 64, 64, (x, y) =>
+    {
+        float tri = Relleno(Poligono(x, y, new[] { new Vector2(32, 60), new Vector2(4, 6), new Vector2(60, 6) }));
+        float signo = Mathf.Max(Relleno(RectRedondeado(x, y, 32, 34, 3.5f, 12, 3)), Relleno(new Vector2(x - 32, y - 14).magnitude - 4f));
+        return tri * (1f - signo);
+    });
+
+    /// <summary>Marca de verificación (objetivo completado).</summary>
+    public static Sprite Check => Obtener("check", 64, 64, (x, y) =>
+        Relleno(Poligono(x, y, new[] { new Vector2(6, 34), new Vector2(16, 44), new Vector2(26, 30), new Vector2(54, 58), new Vector2(62, 48), new Vector2(26, 10) })));
+
     /// <summary>Viñeta radial para el destello de daño (transparente en el centro).</summary>
     public static Sprite Vineta => Obtener("vineta", 256, 256, (x, y) =>
     {

@@ -19,7 +19,7 @@ using UnityEngine.AI;
 [RequireComponent(typeof(VisionEnemigo))]
 public class EnemigoPatrulla : MonoBehaviour
 {
-    public enum Estado { Patrulla, Alerta, Persecucion, Investigacion, Aturdido, Ataque }
+    public enum Estado { Patrulla, Alerta, Persecucion, Investigacion, Aturdido, Ataque, Disparo }
 
     [Header("Patrulla")]
     [SerializeField] private Transform[] puntosPatrulla;
@@ -39,6 +39,19 @@ public class EnemigoPatrulla : MonoBehaviour
     [SerializeField] private float embestida = 1.2f;
     [Tooltip("Si R-01 se aleja más que esto de todos los puntos de la zona (inicio y patrulla), deja de perseguirlo (0 = sin límite).")]
     [SerializeField] private float radioPersecucion = 0f;
+
+    [Header("Disparo a distancia (0 = sin disparo)")]
+    [Tooltip("Distancia máxima a la que prepara un disparo (solo con línea de visión).")]
+    [SerializeField] private float alcanceDisparo = 0f;
+    [SerializeField] private float preparacionDisparo = 0.7f;
+    [SerializeField] private float pausaDisparo = 2.5f;
+    [SerializeField] private float velocidadProyectil = 12f;
+    [SerializeField] private Material materialProyectil;
+    [SerializeField] private Transform boca;
+
+    [Header("Coordinación")]
+    [Tooltip("Al detectar a R-01 avisa a los enemigos en este radio para que investiguen (0 = no avisa).")]
+    [SerializeField] private float radioAlerta = 0f;
 
     [Header("Pulso eléctrico")]
     [SerializeField] private float alcancePulso = 6f;
@@ -65,6 +78,15 @@ public class EnemigoPatrulla : MonoBehaviour
     private float tiempoEstado, esperaHasta, proximoAtaque, inmuneHasta, sinVerDesde, ignorarHasta;
     private bool partidaTerminada;
     private Vector3 puntoAtaque;
+    private float proximoDisparo;
+
+    /// <summary>Todos los enemigos activos (para avisos entre ellos).</summary>
+    private static int siguientePrioridad;
+    private static readonly System.Collections.Generic.List<EnemigoPatrulla> activos = new System.Collections.Generic.List<EnemigoPatrulla>();
+
+    public int DisparosLanzados { get; private set; }
+    public int DisparosCancelados { get; private set; }
+    public int AvisosRecibidos { get; private set; }
 
     /// <summary>Enemigo que está preparando un golpe (solo uno a la vez en todo el nivel).</summary>
     private static EnemigoPatrulla atacando;
@@ -79,6 +101,8 @@ public class EnemigoPatrulla : MonoBehaviour
         vision = GetComponent<VisionEnemigo>();
         posicionInicial = transform.position;
         agente.baseOffset = alturaVuelo;
+        // Prioridades de evitación distintas: dos enemigos no se quedan empujándose en el mismo punto.
+        agente.avoidancePriority = 30 + (siguientePrioridad++ % 40);
     }
 
     private void Start()
@@ -98,6 +122,7 @@ public class EnemigoPatrulla : MonoBehaviour
     {
         ElectricPulse.PulsoEmitido += AlRecibirPulso;
         ExitTrigger.NivelCompletado += AlTerminar;
+        if (!activos.Contains(this)) activos.Add(this);
     }
 
     private void OnDisable()
@@ -105,6 +130,7 @@ public class EnemigoPatrulla : MonoBehaviour
         ElectricPulse.PulsoEmitido -= AlRecibirPulso;
         ExitTrigger.NivelCompletado -= AlTerminar;
         if (atacando == this) atacando = null;
+        activos.Remove(this);
     }
 
     private void OnDestroy()
@@ -131,6 +157,7 @@ public class EnemigoPatrulla : MonoBehaviour
             case Estado.Investigacion: Investigar(); break;
             case Estado.Aturdido: Aturdido(); break;
             case Estado.Ataque: Atacar(); break;
+            case Estado.Disparo: PrepararDisparo(); break;
         }
     }
 
@@ -182,6 +209,14 @@ public class EnemigoPatrulla : MonoBehaviour
         }
 
         agente.SetDestination(ultimaPosicionConocida);
+
+        // Disparo a media distancia (élite): con línea de visión y fuera del alcance cuerpo a cuerpo.
+        if (alcanceDisparo > 0f && ViendoJugador && Time.time >= proximoDisparo && !JugadorAlAlcance(alcanceAtaque * 1.4f)
+            && JugadorAlAlcance(alcanceDisparo))
+        {
+            CambiarEstado(Estado.Disparo);
+            return;
+        }
 
         if (ViendoJugador && Time.time >= proximoAtaque && JugadorAlAlcance(alcanceAtaque) && TurnoDeAtaqueLibre())
         {
@@ -241,6 +276,47 @@ public class EnemigoPatrulla : MonoBehaviour
     private bool TurnoDeAtaqueLibre() =>
         atacando == null || atacando == this || !atacando.isActiveAndEnabled || atacando.EstadoActual != Estado.Ataque;
 
+    /// <summary>Preparación visible del disparo; se cancela si R-01 rompe la línea de visión.</summary>
+    private void PrepararDisparo()
+    {
+        MirarHacia(jugador.transform.position);
+        if (foco != null) foco.enabled = Mathf.Repeat(tiempoEstado, 0.2f) < 0.12f;
+        if (!ViendoJugador && tiempoEstado > 0.15f)
+        {
+            DisparosCancelados++;
+            proximoDisparo = Time.time + 1f;
+            CambiarEstado(Estado.Persecucion);
+            return;
+        }
+        if (tiempoEstado < preparacionDisparo) return;
+        DisparosLanzados++;
+        Vector3 origen = boca != null ? boca.position : transform.position + Vector3.up * 1.2f;
+        Vector3 dir = (jugador.transform.position + Vector3.up * 0.3f - origen).normalized;
+        ProyectilEnergia.Crear(origen, dir * velocidadProyectil, 1, materialProyectil, transform);
+        Sonidos.Reproducir(this, Sonidos.Disparo, 0.9f);
+        proximoDisparo = Time.time + pausaDisparo;
+        CambiarEstado(Estado.Persecucion);
+    }
+
+    /// <summary>Aviso de otro enemigo: si R-01 está en su zona, va a investigar el punto donde lo vieron.</summary>
+    public void RecibirAviso(Vector3 posicion)
+    {
+        if (!isActiveAndEnabled || partidaTerminada) return;
+        if (EstadoActual != Estado.Patrulla && EstadoActual != Estado.Investigacion) return;
+        if (!JugadorEnZona()) return;
+        AvisosRecibidos++;
+        ultimaPosicionConocida = posicion;
+        CambiarEstado(Estado.Investigacion);
+    }
+
+    private void AvisarCercanos()
+    {
+        if (radioAlerta <= 0f || jugador == null) return;
+        foreach (var e in activos.ToArray())
+            if (e != this && DistanciaPlana(e.transform.position, transform.position) <= radioAlerta)
+                e.RecibirAviso(jugador.transform.position);
+    }
+
     private bool JugadorAlAlcance(float alcance)
     {
         Vector3 d = jugador.transform.position - transform.position;
@@ -275,7 +351,7 @@ public class EnemigoPatrulla : MonoBehaviour
         EstadoActual = nuevo;
         tiempoEstado = 0f;
         sinVerDesde = 0f;
-        agente.isStopped = nuevo == Estado.Alerta || nuevo == Estado.Aturdido || nuevo == Estado.Ataque;
+        agente.isStopped = nuevo == Estado.Alerta || nuevo == Estado.Aturdido || nuevo == Estado.Ataque || nuevo == Estado.Disparo;
         if (nuevo != Estado.Aturdido) agente.baseOffset = alturaVuelo;
 
         switch (nuevo)
@@ -292,6 +368,7 @@ public class EnemigoPatrulla : MonoBehaviour
                 break;
             case Estado.Alerta:
                 Sonidos.Reproducir(this, Sonidos.Alerta);
+                AvisarCercanos();
                 Senal(new Color(1f, 0.75f, 0.1f), 5f);
                 break;
             case Estado.Persecucion:
@@ -303,6 +380,10 @@ public class EnemigoPatrulla : MonoBehaviour
                 agente.SetDestination(ultimaPosicionConocida);
                 Sonidos.Reproducir(this, Sonidos.Pitido, 0.6f);
                 Senal(new Color(1f, 0.75f, 0.1f), 4f);
+                break;
+            case Estado.Disparo:
+                Sonidos.Reproducir(this, Sonidos.Aviso, 0.8f);
+                Senal(new Color(1f, 0.6f, 0.1f), 7f);
                 break;
             case Estado.Ataque:
                 atacando = this;
