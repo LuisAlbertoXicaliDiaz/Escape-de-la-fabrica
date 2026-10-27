@@ -29,7 +29,7 @@ public class TorretaElectrica : MonoBehaviour, IActivable
 
     private VisionEnemigo vision;
     private PlayerHealth jugador;
-    private float tiempoEstado;
+    private float tiempoEstado, sinVer;
     private float yawInicial;
     private Vector3 objetivoFijado;
 
@@ -68,6 +68,9 @@ public class TorretaElectrica : MonoBehaviour, IActivable
                 break;
 
             case Estado.Carga:
+                // Si R-01 se pone a cubierto durante la carga, la torreta cancela el disparo.
+                sinVer = ve ? 0f : sinVer + Time.deltaTime;
+                if (sinVer > 0.35f) { CambiarEstado(Estado.Barrido); break; }
                 if (ve) objetivoFijado = jugador.transform.position + Vector3.up * 0.3f;
                 Apuntar(objetivoFijado);
                 if (laser != null)
@@ -94,6 +97,7 @@ public class TorretaElectrica : MonoBehaviour, IActivable
     {
         EstadoActual = nuevo;
         tiempoEstado = 0f;
+        sinVer = 0f;
         if (laser != null) laser.enabled = nuevo == Estado.Carga;
         if (luz != null)
         {

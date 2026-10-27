@@ -20,6 +20,22 @@ public static class PintorEmisivo
         r.SetPropertyBlock(bloque);
     }
 
+    /// <summary>Solo cambia la emisión (para modelos texturizados: no tiñe el color base de la pieza).</summary>
+    public static void AplicarEmision(Renderer r, Color color, float intensidad)
+    {
+        if (r == null) return;
+        bloque ??= new MaterialPropertyBlock();
+        r.GetPropertyBlock(bloque);
+        bloque.SetColor(Emision, color * intensidad);
+        r.SetPropertyBlock(bloque);
+    }
+
+    public static void AplicarEmision(Renderer[] rs, Color color, float intensidad)
+    {
+        if (rs == null) return;
+        foreach (var r in rs) AplicarEmision(r, color, intensidad);
+    }
+
     public static void Aplicar(Renderer[] rs, Color color, float intensidad)
     {
         if (rs == null) return;

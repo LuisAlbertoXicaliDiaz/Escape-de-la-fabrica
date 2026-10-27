@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Prueba automática de Nivel_FabricaAmpliada en Play Mode, con física real y un teclado simulado.
@@ -93,7 +94,39 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(salud.Vida == 5, "Vida inicial 5");
         int canvasIniciales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
         Check(GameObject.Find("HUD_Juego") != null, "El HUD de juego existe (" + canvasIniciales + " canvas en escena)");
+        ComprobarModelosEnemigos();
+        ComprobarObjetosClave();
         SetEnemigosActivos(false);
+
+        // ---------------- Aspecto de R-01: estilos y visor
+        var apariencia = p.GetComponentInChildren<AparienciaRobot>();
+        Check(apariencia != null && apariencia.Cantidad == 9 && apariencia.EstiloActual >= 0, "R-01 tiene 9 estilos y aplica el elegido");
+        var visor = Array.Find(p.GetComponentsInChildren<Renderer>(), x => x.name == "eyeDome1");
+        Check(visor != null && visor.sharedMaterial.GetColor("_BaseColor").a < 0.6f, "El visor es de cristal (ya no tapa los ojos)");
+        var ojo = Array.Find(p.GetComponentsInChildren<Renderer>(), x => x.name == "l_eye");
+        Check(ojo != null && ojo.sharedMaterial.IsKeywordEnabled("_EMISSION"), "Los ojos de R-01 brillan");
+
+        // ---------------- Música y menú de pausa
+        var musica = FindAnyObjectByType<ReproductorMusica>();
+        Check(musica != null && musica.FuenteActiva.isPlaying && musica.PistaActual == MusicaProcedural.Pista.Exploracion,
+              "Suena la música de exploración");
+        Check(RenderSettings.skybox != null && RenderSettings.skybox.shader.name == "Skybox/Panoramic", "El nivel usa el cielo panorámico");
+        Check(FindAnyObjectByType<MenuPausa>() != null, "El nivel tiene menú de pausa");
+        var camara = FindAnyObjectByType<CameraFollow>();
+        var pulsoJugador = p.GetComponent<ElectricPulse>();
+        yield return Pulsar(Key.Escape);
+        Check(MenuPausa.EnPausa && Time.timeScale == 0f && AudioListener.pause, "Esc pausa el juego (tiempo detenido y efectos en silencio)");
+        Check(!p.enabled && !pulsoJugador.enabled && !camara.enabled && Cursor.lockState == CursorLockMode.None,
+              "En pausa se desactivan el control de R-01 y la cámara, y se libera el cursor");
+        Check(GameObject.Find("MenuPausa_UI") != null, "La interfaz de pausa es visible");
+        Vector3 antesPausa = p.transform.position;
+        Teclas(Key.W); yield return new WaitForSecondsRealtime(0.5f); Teclas(); yield return null;
+        Check((p.transform.position - antesPausa).magnitude < 0.01f, "En pausa R-01 no se mueve");
+        Check(musica.FuenteActiva.isPlaying && !musica.FuenteActiva.mute, "La música sigue sonando en pausa");
+        yield return Pulsar(Key.P);
+        Check(!MenuPausa.EnPausa && Time.timeScale == 1f && !AudioListener.pause && p.enabled && pulsoJugador.enabled && camara.enabled,
+              "P reanuda el juego y devuelve el control");
+        Check(GameObject.Find("MenuPausa_UI") == null, "La interfaz de pausa se oculta al continuar");
 
         Tp(new Vector3(-8.5f, 1.1f, 8.5f)); yield return Esperar(0.3f);
         Check(hud.IndicacionMostrada.Contains("Leer registro"), "Indicación contextual junto al registro: '" + hud.IndicacionMostrada + "'");
@@ -178,18 +211,41 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Tp(new Vector3(-20, 1.1f, 38));
         agente.Warp(new Vector3(-20, 0, 46)); dron.transform.rotation = Quaternion.LookRotation(Vector3.back);
         int vida0 = salud.Vida;
-        float t0 = Time.time; bool vioAlerta = false, vioPersecucion = false;
+        float t0 = Time.time; bool vioAlerta = false, vioPersecucion = false, vioPreparacion = false;
+        float inicioPreparacion = -1f, golpeEn = -1f;
         while (Time.time - t0 < 6f && salud.Vida == vida0)
         {
             vioAlerta |= dron.EstadoActual == EnemigoPatrulla.Estado.Alerta;
             vioPersecucion |= dron.EstadoActual == EnemigoPatrulla.Estado.Persecucion;
+            if (dron.EstadoActual == EnemigoPatrulla.Estado.Ataque && !vioPreparacion) { vioPreparacion = true; inicioPreparacion = Time.time; }
             yield return null;
         }
+        golpeEn = Time.time;
         Check(vioAlerta && vioPersecucion, "El dron pasa por alerta y persecución al ver a R-01");
         Check(salud.Vida == vida0 - 1, "El dron hace 1 de daño al alcanzarlo (vida " + salud.Vida + ")");
+        Check(vioPreparacion && golpeEn - inicioPreparacion > 0.35f,
+              "El golpe del dron se anuncia antes de llegar (" + (golpeEn - inicioPreparacion).ToString("F2") + " s de aviso)");
         int vidaTrasGolpe = salud.Vida;
         yield return Esperar(0.8f);
         Check(salud.Vida == vidaTrasGolpe, "Invulnerabilidad: sin daño repetido inmediato");
+
+        // Esquivar: si R-01 se aparta durante el aviso, el golpe falla.
+        int fallados0 = dron.AtaquesFallados;
+        t0 = Time.time;
+        while (Time.time - t0 < 5f && dron.EstadoActual != EnemigoPatrulla.Estado.Ataque) yield return null;
+        bool preparo = dron.EstadoActual == EnemigoPatrulla.Estado.Ataque;
+        int vidaAntesEsquivar = salud.Vida;
+        Vector3 alejarse = p.transform.position - dron.transform.position; alejarse.y = 0f;
+        // (si el dron está justo encima no hay dirección "lejos de él": se esquiva hacia un lado)
+        Vector3 destinoEsquiva = p.transform.position + (alejarse.sqrMagnitude > 0.25f ? alejarse.normalized : Vector3.right) * 5f; destinoEsquiva.y = 1.1f;
+        Tp(destinoEsquiva);
+        yield return Esperar(0.7f);
+        Check(preparo && dron.AtaquesFallados == fallados0 + 1 && salud.Vida == vidaAntesEsquivar,
+              "Apartarse durante el aviso esquiva el golpe del dron (fallados " + dron.AtaquesFallados + ", vida " + salud.Vida + ")");
+
+        // Modelo animado del dron.
+        var animDron = dron.GetComponentInChildren<Animation>();
+        Check(animDron != null && animDron.isPlaying && dron.GetComponent<ModeloEnemigoAnimado>() != null, "El modelo del dron está animado");
 
         // Pulso: aturde, y después queda inmune un tiempo.
         yield return Pulsar(Key.E); yield return Esperar(0.2f);
@@ -328,7 +384,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(registro.Recogidos == 3, "Componente secreto 3 (plataforma alta) recogido (" + registro.Recogidos + ")");
 
         // Dron de calderas activo de nuevo tras reiniciar al jugador (sin duplicados).
-        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 6, "Hay exactamente 6 enemigos patrulla (3 drones y 3 centinelas)");
+        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 7, "Hay exactamente 7 enemigos patrulla (4 drones y 3 centinelas)");
 
         yield return ZonasNuevas(registro);
 
@@ -390,6 +446,7 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         var porton = Por<CompuertaDeslizante>("Porton_Exterior");
         yield return Esperar(6.5f);
         Check(porton.Abierta, "El portón exterior se ha abierto");
+        Check(musica.PistaActual == MusicaProcedural.Pista.Alarma, "Con la evacuación activa suena la música de alarma");
         int victorias = 0;
         Action<GameObject> contar = _ => victorias++;
         ExitTrigger.NivelCompletado += contar;
@@ -399,20 +456,51 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         Check(Por<Checkpoint>("PuntoControl_Exterior").Activado, "Punto de control del sector exterior activado");
         Check(Camino(new Vector3(20, 0, 134), new Vector3(40, 0, 188.5f)), "Hay camino transitable del portón a la salida norte");
         Check(Por<EnemigoPatrulla>("Centinela_Exterior").GetComponent<NavMeshAgent>().isOnNavMesh, "El centinela exterior está sobre el NavMesh");
-        Tp(new Vector3(40, 1.1f, 188.2f)); yield return Esperar(0.1f);
-        yield return Mantener(1.5f, Key.W);
+        // ---------------- Portón de la salida norte: cerrado hasta llegar con la evacuación activa
+        SetEnemigosActivos(false);
+        var torretaSalida = Por<TorretaElectrica>("Torreta_Exterior");
+        Check(torretaSalida != null, "Hay una torreta defendiendo el sector exterior");
+        if (torretaSalida != null) torretaSalida.enabled = false;
+        var portonSalida = Por<CompuertaDeslizante>("Porton_Salida");
+        var salidaFinal = FindAnyObjectByType<SalidaFinal>();
+        Check(portonSalida != null && !portonSalida.Abierta && salidaFinal != null && salidaFinal.EstadoActual == SalidaFinal.Estado.Cerrada,
+              "El portón de la salida norte empieza cerrado");
+        salud.Curar(5);
+        var cajaPorton = portonSalida.GetComponent<BoxCollider>();
+        Check(cajaPorton != null && cajaPorton.enabled && !cajaPorton.isTrigger && cajaPorton.bounds.size.x >= 6.9f && cajaPorton.bounds.min.y < 0.2f
+              && cajaPorton.bounds.max.y > 5f && FindAnyObjectByType<ExitTrigger>().transform.position.z > cajaPorton.bounds.max.z,
+              "El portón cerrado tapa todo el hueco y la salida (ExitTrigger) queda detrás");
+        Tp(new Vector3(40, 1.1f, 185f)); yield return Esperar(0.2f);
+        t0 = Time.time; bool vioConcedido = false;
+        while (Time.time - t0 < 8f && salidaFinal.EstadoActual != SalidaFinal.Estado.Abierta)
+        {
+            vioConcedido |= salidaFinal.EstadoActual == SalidaFinal.Estado.Concedido;
+            yield return null;
+        }
+        Check(vioConcedido && salidaFinal.EstadoActual == SalidaFinal.Estado.Abierta && portonSalida.Abierta,
+              "Al llegar con la evacuación activa: acceso concedido y el portón se abre solo (" + salidaFinal.EstadoActual + ")");
+        Check(victorias == 0, "La victoria no llega hasta cruzar el portón");
+        yield return Mantener(2.5f, Key.W);
         Check(victorias == 1 && om.EstaCompletado("escapar"), "Cruzar la salida norte da la victoria");
+        yield return Mantener(1f, Key.S); yield return Mantener(1.2f, Key.W);
+        Check(victorias == 1, "La victoria se dispara una sola vez (" + victorias + ")");
         ExitTrigger.NivelCompletado -= contar;
         var panel = GameObject.Find("PantallaVictoria");
         Check(panel != null && panel.activeInHierarchy, "Pantalla de victoria visible");
+        var pantalla = FindAnyObjectByType<VictoryScreen>();
+        Check(pantalla.HaySiguiente && GameObject.Find("InstruccionesSiguiente") != null, "La victoria ofrece pasar al nivel 2 (tecla N)");
+        yield return Pulsar(Key.Escape);
+        Check(!MenuPausa.EnPausa, "Con la pantalla de victoria no se abre el menú de pausa");
 
         // ---------------- Reinicio
-        yield return Pulsar(Key.R); yield return Esperar(2f);
+        yield return Pulsar(Key.R);
+        Check(Transicion.EnCurso, "R reinicia con un fundido a negro");
+        yield return Esperar(2f);
         Referencias();
         Check(Vector3.Distance(p.transform.position, spawn) < 0.3f && !om.EstaCompletado("explorar"), "R reinicia el nivel desde el principio");
         int canvasFinales = FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length;
         Check(canvasFinales == canvasIniciales, "Tras reiniciar no se duplican las interfaces (" + canvasIniciales + " -> " + canvasFinales + ")");
-        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 6, "Tras reiniciar no se duplican los enemigos");
+        Check(FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None).Length == 7, "Tras reiniciar no se duplican los enemigos");
 
         // ---------------- Caída fuera del mapa
         Tp(new Vector3(0, 2f, -150f));
@@ -420,11 +508,185 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         while (Time.time - t0 < 6f && Vector3.Distance(p.transform.position, spawn) > 0.5f) yield return null;
         Check(Vector3.Distance(p.transform.position, spawn) < 0.5f, "La zona de caída devuelve al punto de control");
 
+        // ---------------- Todos los drones y centinelas atacan en cualquier punto de su ruta
+        SetEnemigosActivos(false);
+        yield return AtaqueEnTodaLaRuta();
+
+        // ---------------- Menú principal: pausa -> "Menú principal" -> Jugar
+        yield return Pulsar(Key.Escape);
+        typeof(MenuPausa).GetMethod("IrAlMenu", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(FindAnyObjectByType<MenuPausa>(), null);
+        yield return new WaitForSecondsRealtime(2f);
+        var menu = FindAnyObjectByType<MenuPrincipal>();
+        Check(SceneManager.GetActiveScene().name == "MenuPrincipal" && menu != null && menu.PanelActual == "principal",
+              "Desde la pausa se vuelve al menú principal (" + SceneManager.GetActiveScene().name + ")");
+        Check(Time.timeScale == 1f && !AudioListener.pause && !MenuPausa.EnPausa, "Al salir al menú el tiempo y el audio se restablecen");
+        var musicaMenu = FindAnyObjectByType<ReproductorMusica>();
+        Check(musicaMenu != null && musicaMenu.PistaActual == MusicaProcedural.Pista.Menu && musicaMenu.FuenteActiva.isPlaying, "En el menú suena su música");
+        Check(FindAnyObjectByType<UnityEngine.EventSystems.EventSystem>() != null, "El menú tiene EventSystem para los clics");
+        // Cada botón del menú rediseñado abre su panel (Salir no se pulsa: cerraría el editor) y Esc vuelve.
+        int botonesOk = 0;
+        foreach (var (boton, panelEsperado) in new[] { ("Boton_ESTILO DE R-01", "estilo"), ("Boton_OPCIONES", "opciones"), ("Boton_CONTROLES", "controles"), ("Boton_CRÉDITOS", "creditos") })
+        {
+            var botonMenu = GameObject.Find(boton);
+            if (botonMenu == null) continue;
+            botonMenu.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+            bool abre = menu.PanelActual == panelEsperado;
+            yield return Pulsar(Key.Escape);
+            if (abre && menu.PanelActual == "principal") botonesOk++;
+        }
+        Check(botonesOk == 4 && GameObject.Find("Boton_JUGAR") != null && GameObject.Find("Boton_SALIR") != null,
+              "Los botones del menú abren su panel y Esc vuelve al principal (" + botonesOk + "/4)");
+        var sel = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
+        Check(sel != null && sel.name == "Boton_JUGAR", "Con teclado, la selección parte de JUGAR");
+        // JUGAR abre el selector de niveles con una tarjeta por nivel del catálogo.
+        GameObject.Find("Boton_JUGAR").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+        int tarjetas = 0;
+        foreach (var n in CatalogoNiveles.Niveles) if (GameObject.Find("Tarjeta_" + n.escena) != null) tarjetas++;
+        var selTarjeta = UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
+        Check(menu.PanelActual == "niveles" && tarjetas == CatalogoNiveles.Niveles.Length && tarjetas >= 2 && selTarjeta != null && selTarjeta.name.StartsWith("Tarjeta_"),
+              "JUGAR abre el selector de niveles (" + tarjetas + " tarjetas, la primera seleccionada)");
+        int vistas = 0;
+        foreach (var n in CatalogoNiveles.Niveles) if (Resources.Load<Sprite>(n.vistaPrevia) != null) vistas++;
+        Check(vistas == CatalogoNiveles.Niveles.Length, "Cada nivel tiene su imagen de vista previa (" + vistas + ")");
+        yield return Pulsar(Key.Escape);
+        // R-01 del decorado de cara a la cámara (su +Z local es la cara).
+        var robotMenu = GameObject.Find("R01_Menu").transform;
+        Vector3 haciaCam = Camera.main.transform.position - robotMenu.position; haciaCam.y = 0f;
+        float anguloCara = Vector3.Angle(new Vector3(robotMenu.forward.x, 0f, robotMenu.forward.z), haciaCam);
+        Check(anguloCara < 40f, "En el menú R-01 mira hacia la cámara (" + anguloCara.ToString("F0") + "° de desvío)");
+
+        int estiloPrevio = Ajustes.Estilo;
+        var aparienciaMenu = FindAnyObjectByType<AparienciaRobot>();
+        Check(aparienciaMenu.Cantidad == 9, "Hay 9 estilos de R-01 (" + aparienciaMenu.Cantidad + ")");
+        menu.CambiarEstilo(1);
+        int estiloElegido = Ajustes.Estilo;
+        Check(estiloElegido == (estiloPrevio + 1) % aparienciaMenu.Cantidad && aparienciaMenu.EstiloActual == estiloElegido,
+              "El selector cambia el estilo del R-01 del menú (" + aparienciaMenu.Nombre(estiloElegido) + ")");
+        menu.ElegirEstilo(8);
+        Check(Ajustes.Estilo == 8 && aparienciaMenu.EstiloActual == 8, "Las muestras eligen un estilo directamente (" + aparienciaMenu.Nombre(8) + ")");
+        estiloElegido = 8;
+        menu.Jugar();
+        yield return new WaitForSecondsRealtime(2.5f);
+        Referencias();
+        Check(SceneManager.GetActiveScene().name == "Nivel_FabricaAmpliada" && p != null && p.enabled, "Jugar carga el nivel con R-01 controlable");
+        Check(p.GetComponentInChildren<AparienciaRobot>().EstiloActual == estiloElegido, "En el nivel R-01 lleva el estilo elegido en el menú");
+        Ajustes.Estilo = estiloPrevio; // deja la preferencia del jugador como estaba
+
         Check(errores == 0, "Sin errores ni excepciones en la consola durante la prueba (" + errores + ")");
         Debug.Log("[PRUEBA] RESULTADO ok=" + oks + " fallos=" + fallos);
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.Exit(fallos == 0 ? 0 : 3);
 #endif
+    }
+
+    /// <summary>
+    /// Cada dron y centinela debe atacar a R-01 en cualquier punto de su ruta, también en el más alejado de
+    /// donde empieza (ahí fallaba la correa de persecución). El enemigo empieza a 6 m del punto, mirando a R-01.
+    /// Al terminar, cada enemigo vuelve a su inicio en patrulla y queda desactivado como el resto de la prueba espera.
+    /// </summary>
+    IEnumerator AtaqueEnTodaLaRuta()
+    {
+        var volver = typeof(EnemigoPatrulla).GetMethod("VolverAlInicio", BindingFlags.NonPublic | BindingFlags.Instance);
+        var campoPuntos = typeof(EnemigoPatrulla).GetField("puntosPatrulla", BindingFlags.NonPublic | BindingFlags.Instance);
+        var enemigos = FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None);
+        foreach (var e in enemigos)
+        {
+            var puntos = (Transform[])campoPuntos.GetValue(e);
+            if (puntos == null || puntos.Length < 2) { Check(false, e.name + " no tiene ruta de patrulla"); continue; }
+            Vector3 inicio = e.transform.position;
+            int lejano = 0, anterior;
+            for (int i = 1; i < puntos.Length; i++)
+                if ((puntos[i].position - inicio).sqrMagnitude > (puntos[lejano].position - inicio).sqrMagnitude) lejano = i;
+            anterior = (lejano + puntos.Length - 1) % puntos.Length;
+            Vector3 objetivo = puntos[lejano].position;
+            // El enemigo llega por su ruta real: se calcula el camino desde el punto anterior de patrulla y se
+            // coloca 6 m antes del final, mirando hacia R-01.
+            var camino = new NavMeshPath();
+            NavMesh.CalculatePath(puntos[anterior].position, objetivo, NavMesh.AllAreas, camino);
+            Check(camino.status == NavMeshPathStatus.PathComplete, e.name + ": su ruta llega al punto más lejano (" + camino.status + ")");
+            Vector3 salida = objetivo, haciaAnterior = Vector3.forward;
+            float restante = 6f;
+            for (int i = camino.corners.Length - 1; i > 0 && restante > 0f; i--)
+            {
+                Vector3 tramo = camino.corners[i - 1] - camino.corners[i];
+                float l = tramo.magnitude;
+                salida = camino.corners[i] + tramo / Mathf.Max(l, 0.001f) * Mathf.Min(l, restante);
+                restante -= l;
+            }
+            haciaAnterior = salida - objetivo; haciaAnterior.y = 0f;
+            if (haciaAnterior.sqrMagnitude < 0.01f) haciaAnterior = Vector3.forward;
+
+            salud.Curar(5);
+            Tp(new Vector3(objetivo.x, objetivo.y + 1.1f, objetivo.z));
+            var agente = e.GetComponent<NavMeshAgent>();
+            agente.Warp(salida);
+            e.transform.rotation = Quaternion.LookRotation(-haciaAnterior.normalized);
+            int ataques0 = e.AtaquesLanzados;
+            e.enabled = true;
+            float t0 = Time.time;
+            while (Time.time - t0 < 8f && e.AtaquesLanzados == ataques0) yield return null;
+            float distInicio = Vector3.Distance(new Vector3(objetivo.x, 0, objetivo.z), new Vector3(inicio.x, 0, inicio.z));
+            Vector3 dj = p.transform.position - e.transform.position;
+            if (e.AtaquesLanzados == ataques0)
+            {
+                NavMesh.SamplePosition(objetivo, out var muestra, 5f, NavMesh.AllAreas);
+                var ruta = new NavMeshPath();
+                NavMesh.CalculatePath(e.transform.position - Vector3.up * 2.2f, objetivo, NavMesh.AllAreas, ruta);
+                Debug.Log("[PRUEBA] Diagnóstico " + e.name + ": punto en NavMesh a " + Vector3.Distance(muestra.position, objetivo).ToString("F2")
+                          + " m (" + muestra.position.ToString("F1") + "), ruta " + ruta.status + " con " + ruta.corners.Length + " esquinas, destino del agente "
+                          + agente.destination.ToString("F1") + ", parado " + agente.isStopped + ", restante " + agente.remainingDistance.ToString("F1"));
+            }
+            Check(e.AtaquesLanzados > ataques0, e.name + " ataca a R-01 en el punto más lejano de su ruta (a " + distInicio.ToString("F0")
+                  + " m de su inicio; estado " + e.EstadoActual + "; R-01 en " + p.transform.position.ToString("F1") + ", enemigo en "
+                  + e.transform.position.ToString("F1") + ", distancia plana " + new Vector2(dj.x, dj.z).magnitude.ToString("F1") + ")");
+            volver.Invoke(e, null);
+            e.enabled = false;
+            yield return null;
+        }
+        salud.Curar(5);
+    }
+
+    /// <summary>El interruptor y los objetos de misión tienen su aspecto nuevo sin perder sus piezas funcionales.</summary>
+    void ComprobarObjetosClave()
+    {
+        var interruptor = GameObject.Find("Interruptor");
+        var ps = interruptor != null ? interruptor.GetComponent<PulseSwitch>() : null;
+        var col = interruptor != null ? interruptor.GetComponent<BoxCollider>() : null;
+        Check(ps != null && col != null && col.enabled && !col.isTrigger && interruptor.transform.Find("Modulo_Energia") != null
+              && interruptor.GetComponent<IndicadorInterruptor>() != null && !interruptor.GetComponent<MeshRenderer>().enabled,
+              "El interruptor conserva PulseSwitch y su collider, con el módulo de energía en lugar del cubo");
+        Recogible tarjeta = null;
+        foreach (var r in FindObjectsByType<Recogible>(FindObjectsSortMode.None)) if (r.Tipo == Recogible.TipoRecogible.Tarjeta) tarjeta = r;
+        Check(tarjeta != null && tarjeta.GetComponentInChildren<Light>() != null && tarjeta.transform.Find("Haz") != null
+              && tarjeta.GetComponentsInChildren<Renderer>().Length >= 6, "La tarjeta de acceso es una credencial con marco luminoso, haz y luz");
+        int baterias = 0, conLuz = 0;
+        foreach (var r in FindObjectsByType<Recogible>(FindObjectsSortMode.None))
+            if (r.Tipo == Recogible.TipoRecogible.Bateria) { baterias++; if (r.GetComponentInChildren<Light>() != null) conLuz++; }
+        Check(baterias > 0 && conLuz == baterias, "Las baterías tienen su célula verde y luz (" + conLuz + "/" + baterias + ")");
+    }
+
+    /// <summary>Cada familia de enemigos usa su modelo y se ve a escala razonable.</summary>
+    void ComprobarModelosEnemigos()
+    {
+        int conModelo = 0, total = 0;
+        foreach (var e in FindObjectsByType<EnemigoPatrulla>(FindObjectsSortMode.None))
+        {
+            total++;
+            var a = e.GetComponentInChildren<Animation>();
+            if (a != null && a.GetClipCount() >= 5 && e.GetComponent<ModeloEnemigoAnimado>() != null) conModelo++;
+        }
+        Check(total > 0 && conModelo == total, "Drones y centinelas usan modelos animados (" + conModelo + "/" + total + ")");
+        // Los límites de las mallas llevan un 25 % de margen para las animaciones.
+        var centinela = Por<EnemigoPatrulla>("Centinela_Muelle");
+        var mallas = centinela.GetComponentsInChildren<SkinnedMeshRenderer>();
+        Bounds bc = mallas.Length > 0 ? mallas[0].bounds : new Bounds();
+        foreach (var r in mallas) bc.Encapsulate(r.bounds);
+        Check(mallas.Length == 2 && bc.size.y > 1.6f && bc.size.y < 3f && bc.min.y < centinela.transform.position.y + 0.3f,
+              "El modelo del centinela tiene escala de juego y apoya en el suelo (" + bc.size.y.ToString("F2") + " m de alto)");
+        int torretas = 0;
+        foreach (var t in FindObjectsByType<TorretaElectrica>(FindObjectsSortMode.None))
+            if (t.transform.Find("Modelo_Torreta") != null && t.GetComponentInChildren<VisualTorreta>() != null) torretas++;
+        Check(torretas == 5, "Las 5 torretas usan el modelo nuevo (" + torretas + ")");
     }
 
     bool Camino(Vector3 a, Vector3 b)
@@ -441,14 +703,14 @@ public class PruebaFabricaAmpliada : MonoBehaviour
         foreach (var e in enemigos)
         {
             if (e.GetComponent<VisualDron>() != null) drones++;
-            if (e.GetComponent<VisualCentinela>() != null) centinelas++;
+            else if (e.GetComponent<ModeloEnemigoAnimado>() != null) centinelas++;
             if (e.GetComponent<NavMeshAgent>().isOnNavMesh) enNav++;
         }
-        Check(drones == 3 && centinelas == 3, "Drones y centinelas tienen su diseño visual (" + drones + " drones, " + centinelas + " centinelas)");
+        Check(drones == 4 && centinelas == 3, "Drones y centinelas tienen su diseño visual (" + drones + " drones, " + centinelas + " centinelas)");
         Check(enNav == enemigos.Length, "Todos los enemigos están sobre el NavMesh (" + enNav + "/" + enemigos.Length + ")");
         var torretas = FindObjectsByType<TorretaElectrica>(FindObjectsSortMode.None);
         int visTor = 0; foreach (var t in torretas) if (t.GetComponent<VisualTorreta>() != null) visTor++;
-        Check(torretas.Length == 4 && visTor == 4, "Hay 4 torretas con diseño visual (" + visTor + "/" + torretas.Length + ")");
+        Check(torretas.Length == 5 && visTor == 5, "Hay 5 torretas con diseño visual (" + visTor + "/" + torretas.Length + ")");
         int colVisual = 0;
         foreach (var e in enemigos) foreach (var c in e.transform.Find("Visual").GetComponentsInChildren<Collider>()) if (c.enabled) colVisual++;
         Check(colVisual == 0, "La geometría visual de los enemigos no tiene colliders (" + colVisual + ")");

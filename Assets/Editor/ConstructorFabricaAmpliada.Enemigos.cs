@@ -6,6 +6,9 @@ using C = ConstructorSalaMantenimiento;
 
 /// <summary>
 /// Diseño visual de los enemigos de Nivel_FabricaAmpliada (parte del constructor).
+/// Desde la Beta los cuerpos son modelos de terceros con licencia CC0 (ver ConstructorFabricaAmpliada.ModelosEnemigos
+/// y Documentacion/Assets_Enemigos.md); las piezas del Industrial Zone Pack y las primitivas solo se usan para la base
+/// de la torreta y las señales luminosas.
 ///
 /// Cada enemigo tiene la misma estructura:
 ///   Raíz      -> lógica (NavMeshAgent / EnemigoPatrulla / TorretaElectrica, VisionEnemigo, collider)
@@ -44,7 +47,8 @@ public static partial class ConstructorFabricaAmpliada
     }
 
     // =====================================================================
-    // Dron de vigilancia: fuselaje compacto, cuatro rotores con guarda, ojo óptico frontal
+    // Dron de vigilancia: modelo Enemy_EyeDrone (Quaternius, CC0) con su rig y animaciones.
+    // Rol: rápido y frágil; presiona al jugador y castiga quedarse quieto.
     // =====================================================================
 
     static GameObject Dron(Transform g, string nombre, Vector3 pos, Transform[] puntos)
@@ -53,77 +57,59 @@ public static partial class ConstructorFabricaAmpliada
         raiz.transform.SetParent(g, false);
         raiz.transform.position = pos;
         var agente = raiz.AddComponent<NavMeshAgent>();
-        agente.radius = 0.8f; agente.height = 1f; agente.baseOffset = 2.2f; agente.speed = 3f; agente.angularSpeed = 240f; agente.acceleration = 10f;
+        agente.radius = 0.8f; agente.height = 1f; agente.baseOffset = 2.2f; agente.speed = 3.2f; agente.angularSpeed = 300f; agente.acceleration = 14f;
 
         // El agente eleva la raíz con baseOffset: el modelo va centrado en el origen local.
         var v = Hijo(raiz.transform, "Visual", Vector3.zero);
-        PiezaPack(C.Prop("Liquid_Container_Horizontal_Small"), v, "Fuselaje", Vector3.zero, new Vector3(0, 90, 0), Vector3.one * 0.13f);
-        Pieza(v, PrimitiveType.Cube, "Blindaje_Superior", new Vector3(0, 0.25f, 0.05f), Vector3.zero, new Vector3(0.42f, 0.07f, 0.85f), matMetalOscuro);
-        Pieza(v, PrimitiveType.Cube, "Franja_Delantera", new Vector3(0, 0.29f, 0.32f), Vector3.zero, new Vector3(0.43f, 0.02f, 0.09f), matAmarillo);
-        Pieza(v, PrimitiveType.Cube, "Franja_Trasera", new Vector3(0, 0.29f, -0.22f), Vector3.zero, new Vector3(0.43f, 0.02f, 0.09f), matAmarillo);
-        Pieza(v, PrimitiveType.Cube, "Aleta", new Vector3(0, 0.36f, -0.45f), new Vector3(-20, 0, 0), new Vector3(0.04f, 0.2f, 0.28f), matAmarillo);
-
-        // Ojo óptico dentro de una brida, con lente emisora.
-        PiezaPack(C.Prop("Pipe_Connector"), v, "Anillo_Sensor", new Vector3(0, 0, 0.68f), new Vector3(0, 90, 0), Vector3.one * 0.11f);
-        var ojo = Pieza(v, PrimitiveType.Sphere, "Ojo", new Vector3(0, 0, 0.66f), Vector3.zero, Vector3.one * 0.34f, matCian);
-        var lente = Pieza(v, PrimitiveType.Cylinder, "Lente", new Vector3(0, 0, 0.84f), new Vector3(90, 0, 0), new Vector3(0.16f, 0.01f, 0.16f), matCian);
-        Pieza(v, PrimitiveType.Cube, "Visera", new Vector3(0, 0.21f, 0.7f), new Vector3(12, 0, 0), new Vector3(0.36f, 0.05f, 0.26f), matMetalOscuro);
-
-        // Cuatro brazos con motor, guarda circular, rotor y propulsor.
-        var rotores = new Transform[4];
-        var propulsores = new Renderer[4];
-        int k = 0;
-        foreach (var s in new[] { new Vector2(1, 1), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(-1, -1) })
-        {
-            Vector3 extremo = new Vector3(0.78f * s.x, 0.1f, 0.55f * s.y);
-            Barra(v, "Brazo", new Vector3(0.12f * s.x, 0.06f, 0.1f * s.y), extremo, 0.06f, matAcero);
-            Pieza(v, PrimitiveType.Cylinder, "Motor", extremo, Vector3.zero, new Vector3(0.16f, 0.06f, 0.16f), matMetalOscuro);
-            PiezaPack(C.Prop("Silo_Big_1_Railings"), v, "Guarda", extremo + Vector3.up * 0.02f, Vector3.zero, Vector3.one * 0.022f);
-            var rotor = Hijo(v, "Rotor", extremo + Vector3.up * 0.07f);
-            Pieza(rotor, PrimitiveType.Cube, "Pala_A", Vector3.zero, Vector3.zero, new Vector3(0.52f, 0.01f, 0.05f), matGoma);
-            Pieza(rotor, PrimitiveType.Cube, "Pala_B", Vector3.zero, new Vector3(0, 90, 0), new Vector3(0.52f, 0.01f, 0.05f), matGoma);
-            rotores[k] = rotor;
-            propulsores[k++] = Pieza(v, PrimitiveType.Cylinder, "Propulsor", extremo + Vector3.down * 0.06f, Vector3.zero, new Vector3(0.22f, 0.004f, 0.22f), matCian).GetComponent<Renderer>();
-        }
-
-        // Sensor ventral (aislador), pinzas y antena con LED.
-        PiezaPack(C.Prop("Electric_Pillar_Element"), v, "Sensor_Ventral", new Vector3(0, -0.3f, 0.05f), new Vector3(0, 90, 0), Vector3.one * 0.11f);
-        Pieza(v, PrimitiveType.Cube, "Pinza_I", new Vector3(-0.12f, -0.3f, 0.45f), new Vector3(30, 0, 10), new Vector3(0.04f, 0.22f, 0.04f), matAcero);
-        Pieza(v, PrimitiveType.Cube, "Pinza_D", new Vector3(0.12f, -0.3f, 0.45f), new Vector3(30, 0, -10), new Vector3(0.04f, 0.22f, 0.04f), matAcero);
-        Pieza(v, PrimitiveType.Cylinder, "Antena", new Vector3(0.12f, 0.42f, -0.4f), Vector3.zero, new Vector3(0.02f, 0.12f, 0.02f), matAcero);
-        var leds = new[]
-        {
-            Pieza(v, PrimitiveType.Sphere, "LED_Antena", new Vector3(0.12f, 0.56f, -0.4f), Vector3.zero, Vector3.one * 0.06f, matRojo).GetComponent<Renderer>(),
-            Pieza(v, PrimitiveType.Sphere, "LED_I", new Vector3(-0.24f, 0.05f, 0.3f), Vector3.zero, Vector3.one * 0.06f, matRojo).GetComponent<Renderer>(),
-            Pieza(v, PrimitiveType.Sphere, "LED_D", new Vector3(0.24f, 0.05f, 0.3f), Vector3.zero, Vector3.one * 0.06f, matRojo).GetComponent<Renderer>(),
-            lente.GetComponent<Renderer>(),
-        };
-        var foco = Foco(ojo.transform, new Color(0.55f, 0.9f, 1f));
+        var modelo = InstanciarModelo(ModeloDron, v, "Modelo_EyeDrone", Vector3.zero, 0f, 1.15f, matQuaternius);
+        var ojo = Hijo(v, "Ojo", new Vector3(0, 0, 0.55f));
+        var foco = Foco(ojo, new Color(0.55f, 0.9f, 1f));
+        // Lente luminosa dentro del ojo del modelo: el color del estado se lee desde lejos.
+        var lente = Pieza(v, PrimitiveType.Sphere, "Lente", new Vector3(0, 0, 0.36f), Vector3.zero, new Vector3(0.3f, 0.3f, 0.06f), matCian);
         var chispas = Chispas(v, Vector3.zero);
         var sensor = Hijo(raiz.transform, "Sensor_Vision", new Vector3(0, 0, 0.7f));
 
         var vision = raiz.AddComponent<VisionEnemigo>();
         Set(vision, "ojo", sensor);
-        Set(vision, "alcance", 11f);
-        Set(vision, "anguloVision", 100f);
+        Set(vision, "alcance", 13f);
+        Set(vision, "anguloVision", 110f);
         var ia = raiz.AddComponent<EnemigoPatrulla>();
         Set(ia, "puntosPatrulla", puntos);
+        Set(ia, "velocidadPatrulla", 3.2f);
+        Set(ia, "velocidadPersecucion", 5.2f);
+        Set(ia, "tiempoReaccion", 0.45f);
+        Set(ia, "danio", 1);
+        Set(ia, "alcanceAtaque", 1.9f);
+        Set(ia, "pausaTrasAtaque", 1.3f);
+        Set(ia, "preparacionAtaque", 0.45f);
+        Set(ia, "embestida", 1.6f);
+        Set(ia, "radioPersecucion", 16f); // medido desde R-01 a la zona de patrulla
+        Set(ia, "duracionAturdido", 3.5f);
+        Set(ia, "inmunidadTrasAturdido", 4f);
         Set(ia, "alturaVuelo", 2.2f);
         Set(ia, "alturaAturdido", 0.9f);
         Set(ia, "foco", foco);
-        Set(ia, "ojoVisible", ojo.GetComponent<Renderer>());
 
-        var anim = raiz.AddComponent<VisualDron>();
-        Set(anim, "visual", v);
-        Set(anim, "rotores", rotores);
-        Set(anim, "propulsores", propulsores);
-        Set(anim, "indicadores", leds);
+        // VisualDron conserva el vaivén y la inclinación; el modelo anima sus pistones y párpados.
+        var vaiven = raiz.AddComponent<VisualDron>();
+        Set(vaiven, "visual", v);
+        Set(vaiven, "rotores", new Object[0]);
+        Set(vaiven, "propulsores", new Object[0]);
+        Set(vaiven, "indicadores", new Object[0]);
+        var anim = raiz.AddComponent<ModeloEnemigoAnimado>();
+        Set(anim, "animacion", modelo.GetComponent<Animation>());
+        Set(anim, "emisivos", new Object[] { modelo.GetComponentInChildren<Renderer>(), lente.GetComponent<Renderer>() });
         Set(anim, "chispas", chispas);
+        Set(anim, "andar", "");
+        Set(anim, "correr", "");
+        Set(anim, "cargar", "Rig|Charging");
+        Set(anim, "apagado", "");
         return raiz;
     }
 
     // =====================================================================
-    // Robot centinela: chasis con ruedas, torso amarillo blindado, núcleo de energía y cabeza con visor
+    // Robot centinela: modelo Enemy_Trilobite (Quaternius, CC0), bípedo blindado con cañones.
+    // Rol: lento pero resistente; golpe fuerte a corta distancia, muy anunciado.
     // =====================================================================
 
     static GameObject Centinela(Transform g, string nombre, Vector3 pos, Transform[] puntos)
@@ -132,86 +118,85 @@ public static partial class ConstructorFabricaAmpliada
         raiz.transform.SetParent(g, false);
         raiz.transform.position = pos;
         var agente = raiz.AddComponent<NavMeshAgent>();
-        agente.radius = 0.8f; agente.height = 2.4f; agente.speed = 2.2f; agente.angularSpeed = 180f;
+        agente.radius = 0.8f; agente.height = 2.2f; agente.speed = 2.2f; agente.angularSpeed = 200f; agente.acceleration = 10f;
         var cap = raiz.AddComponent<CapsuleCollider>();
-        cap.radius = 0.8f; cap.height = 2.6f; cap.center = new Vector3(0, 1.3f, 0);
+        cap.radius = 0.8f; cap.height = 2.1f; cap.center = new Vector3(0, 1.05f, 0);
 
         var v = Hijo(raiz.transform, "Visual", Vector3.zero);
-        // Tren de rodaje: dos bogies amarillos con dos ruedas cada uno (bobinas de cable como llantas).
-        var ruedas = new Transform[4];
-        int k = 0;
-        foreach (float sx in new[] { -1f, 1f })
-        {
-            Pieza(v, PrimitiveType.Cube, "Bogie", new Vector3(0.58f * sx, 0.45f, 0), Vector3.zero, new Vector3(0.14f, 0.24f, 1.5f), matAmarillo);
-            foreach (float sz in new[] { -1f, 1f })
-            {
-                var eje = Hijo(v, "Rueda", new Vector3(0.78f * sx, 0.38f, 0.55f * sz));
-                PiezaPack(C.Prop("Cable_Spool"), eje, "Llanta", Vector3.zero, new Vector3(0, 0, 90), new Vector3(0.38f, 0.17f, 0.38f));
-                PiezaPack(C.Prop("Pipe_Connector"), eje, "Buje", new Vector3(0.17f * sx, 0, 0), Vector3.zero, Vector3.one * 0.06f);
-                ruedas[k++] = eje;
-            }
-        }
-        Pieza(v, PrimitiveType.Cube, "Chasis", new Vector3(0, 0.72f, 0), Vector3.zero, new Vector3(1.1f, 0.3f, 1.45f), matMetalOscuro);
-        // Parachoques con franjas de peligro alternas.
-        Pieza(v, PrimitiveType.Cube, "Parachoques", new Vector3(0, 0.62f, 0.8f), Vector3.zero, new Vector3(1.05f, 0.24f, 0.16f), matMetalOscuro);
-        for (int i = 0; i < 5; i++)
-            Pieza(v, PrimitiveType.Cube, "Franja_Peligro", new Vector3(-0.42f + 0.21f * i, 0.62f, 0.885f), new Vector3(0, 0, 35), new Vector3(0.09f, 0.3f, 0.02f), i % 2 == 0 ? matAmarillo : matGoma);
+        var modelo = InstanciarModelo(ModeloCentinela, v, "Modelo_Trilobite", Vector3.zero, 0f, 0.8f, matQuaterniusGrande);
+        Bounds bm = AlinearAlSuelo(modelo, "Rig|Idle", raiz.transform.position.y);
 
-        // Torso y núcleo de energía tras una escotilla redonda.
-        PiezaPack(C.Prop("Container_Small_Cylinder"), v, "Torso", new Vector3(0, 1.45f, -0.05f), Vector3.zero, Vector3.one * 0.8f, matAmarillo);
-        Pieza(v, PrimitiveType.Cylinder, "Escotilla", new Vector3(0, 1.45f, 0.38f), new Vector3(90, 0, 0), new Vector3(0.62f, 0.05f, 0.62f), matMetalOscuro);
-        var nucleo = Pieza(v, PrimitiveType.Sphere, "Nucleo", new Vector3(0, 1.45f, 0.46f), Vector3.zero, Vector3.one * 0.3f, matCian).GetComponent<Renderer>();
-        PiezaPack(C.Prop("Pipe_Connector"), v, "Anillo_Nucleo", new Vector3(0, 1.45f, 0.46f), new Vector3(0, 90, 0), Vector3.one * 0.085f);
-
-        // Hombreras con franjas de peligro, brazos-cañón y escapes.
-        var indicadores = new System.Collections.Generic.List<Renderer>();
-        foreach (float sx in new[] { -1f, 1f })
-        {
-            Pieza(v, PrimitiveType.Cube, "Hombrera", new Vector3(0.58f * sx, 2.02f, 0), new Vector3(0, 0, -22f * sx), new Vector3(0.38f, 0.12f, 0.66f), matAmarillo);
-            Pieza(v, PrimitiveType.Cube, "Hombrera_Base", new Vector3(0.5f * sx, 1.93f, 0), new Vector3(0, 0, -22f * sx), new Vector3(0.3f, 0.08f, 0.56f), matMetalOscuro);
-            PiezaPack(C.Prop("Pipe_Tile_Short"), v, "Brazo_Canon", new Vector3(0.68f * sx, 1.45f, 0.18f), new Vector3(0, 90, 0), Vector3.one * 0.1f);
-            indicadores.Add(Pieza(v, PrimitiveType.Sphere, "Boca_Brazo", new Vector3(0.68f * sx, 1.45f, 0.45f), Vector3.zero, Vector3.one * 0.15f, matRojo).GetComponent<Renderer>());
-            Pieza(v, PrimitiveType.Cylinder, "Escape", new Vector3(0.22f * sx, 2.15f, -0.42f), Vector3.zero, new Vector3(0.12f, 0.2f, 0.12f), matAcero);
-        }
-
-        // Cabeza giratoria con visor rojo y antena.
-        var cabeza = Hijo(v, "Cabeza", new Vector3(0, 2.25f, 0));
-        Pieza(cabeza, PrimitiveType.Sphere, "Craneo", new Vector3(0, 0.08f, 0), Vector3.zero, new Vector3(0.7f, 0.45f, 0.62f), matMetalOscuro);
-        var visor = Pieza(cabeza, PrimitiveType.Cube, "Visor", new Vector3(0, 0.08f, 0.29f), Vector3.zero, new Vector3(0.48f, 0.1f, 0.06f), matRojo);
-        Pieza(cabeza, PrimitiveType.Cube, "Placa_Frontal", new Vector3(0, -0.07f, 0.25f), new Vector3(15, 0, 0), new Vector3(0.5f, 0.08f, 0.12f), matAmarillo);
-        PiezaPack(C.Prop("Electric_Pillar_Element"), cabeza, "Antena", new Vector3(0.22f, 0.38f, -0.1f), new Vector3(0, 0, 90), Vector3.one * 0.07f);
-
-        var sensor = Hijo(raiz.transform, "Sensor_Vision", new Vector3(0, 2.33f, 0.35f));
+        var sensor = Hijo(raiz.transform, "Sensor_Vision", new Vector3(0, 1.55f, 0.6f));
         var foco = Foco(sensor, new Color(0.55f, 0.9f, 1f));
-        var chispas = Chispas(v, new Vector3(0, 1.6f, 0));
+        var chispas = Chispas(v, new Vector3(0, 1.5f, 0));
+        // Visor frontal bajo el borde del caparazón (el modelo no tiene ojos): delata hacia dónde mira y su estado.
+        // El caparazón es un disco: su borde delantero está a un radio (media anchura) del centro.
+        var visor = Pieza(v, PrimitiveType.Cube, "Visor",
+                          new Vector3(0, bm.max.y - raiz.transform.position.y - 0.36f, bm.center.z - raiz.transform.position.z + bm.extents.x * 0.93f),
+                          Vector3.zero, new Vector3(0.7f, 0.08f, 0.08f), matRojo);
 
         var vision = raiz.AddComponent<VisionEnemigo>();
         Set(vision, "ojo", sensor);
-        Set(vision, "alcance", 12f);
+        Set(vision, "alcance", 14f);
         Set(vision, "anguloVision", 110f);
         var ia = raiz.AddComponent<EnemigoPatrulla>();
         Set(ia, "puntosPatrulla", puntos);
         Set(ia, "velocidadPatrulla", 2.2f);
-        Set(ia, "velocidadPersecucion", 4.2f);
+        Set(ia, "velocidadPersecucion", 4.6f);
         Set(ia, "danio", 2);
-        Set(ia, "alcanceAtaque", 2.2f);
+        Set(ia, "alcanceAtaque", 2.6f);
+        Set(ia, "pausaTrasAtaque", 2f);
+        Set(ia, "preparacionAtaque", 0.8f);
+        Set(ia, "embestida", 2.2f);
+        Set(ia, "radioPersecucion", 12f); // medido desde R-01 a la zona de patrulla
         Set(ia, "duracionAturdido", 2.5f);
         Set(ia, "inmunidadTrasAturdido", 6f);
         Set(ia, "foco", foco);
-        Set(ia, "ojoVisible", visor.GetComponent<Renderer>());
 
-        var anim = raiz.AddComponent<VisualCentinela>();
-        Set(anim, "visual", v);
-        Set(anim, "cabeza", cabeza);
-        Set(anim, "ruedas", ruedas);
-        Set(anim, "nucleo", new Object[] { nucleo });
-        Set(anim, "indicadores", indicadores.ToArray());
+        var anim = raiz.AddComponent<ModeloEnemigoAnimado>();
+        Set(anim, "animacion", modelo.GetComponent<Animation>());
+        var emisivos = new System.Collections.Generic.List<Object>(modelo.GetComponentsInChildren<Renderer>()) { visor.GetComponent<Renderer>() };
+        Set(anim, "emisivos", emisivos.ToArray());
         Set(anim, "chispas", chispas);
+        Set(anim, "cuerpo", v);
+        Set(anim, "velocidadAndar", 2.2f);
+        Set(anim, "velocidadCorrer", 4.6f);
         return raiz;
     }
 
+    /// <summary>
+    /// Coloca el modelo con los pies en el suelo usando la primera pose del clip indicado.
+    /// Devuelve sus límites reales en el mundo (los de los renderers llevan margen para las animaciones).
+    /// </summary>
+    static Bounds AlinearAlSuelo(GameObject modelo, string clip, float sueloY)
+    {
+        var anim = modelo.GetComponent<Animation>();
+        var c = anim != null ? anim.GetClip(clip) : null;
+        if (c != null) c.SampleAnimation(modelo, 0f);
+        bool hay = false;
+        var b = new Bounds();
+        foreach (var smr in modelo.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            var m = new Mesh();
+            smr.BakeMesh(m, true);
+            foreach (var p in m.vertices)
+            {
+                Vector3 w = smr.transform.TransformPoint(p); // los huesos del rig llevan escala 100
+                if (!hay) { b = new Bounds(w, Vector3.zero); hay = true; } else b.Encapsulate(w);
+            }
+            Object.DestroyImmediate(m);
+        }
+        Vector3 subir = Vector3.up * (hay ? sueloY - b.min.y : 0f);
+        C.Informe.Add(modelo.name + ": " + b.size.ToString("F2") + " m, se sube " + subir.y.ToString("F2") + " m para apoyar en el suelo.");
+        modelo.transform.position += subir;
+        b.center += subir;
+        AjustarLimites(modelo);
+        return b;
+    }
+
     // =====================================================================
-    // Torreta eléctrica: base de hormigón anclada, pedestal, cabeza giratoria con emisor de bobina
+    // Torreta eléctrica: base de hormigón anclada y torreta doble del Space Kit (Kenney, CC0)
+    // con materiales industriales del proyecto, sensor, núcleo y LED de estado.
     // =====================================================================
 
     static TorretaElectrica Torreta(Transform g, string nombre, Vector3 suelo, float rotY, bool encendida)
@@ -221,42 +206,60 @@ public static partial class ConstructorFabricaAmpliada
         raiz.transform.position = suelo;
 
         // Base pesada (su collider es el único de la torreta), marca de suelo y pernos.
-        PiezaPack(C.Prop("Concrete_Pipe_Vertical_Short"), raiz.transform, "Base", new Vector3(0, 0.6f, 0), Vector3.zero, Vector3.one * 0.55f, null, true);
+        var basePesada = PiezaPack(C.Prop("Concrete_Pipe_Vertical_Short"), raiz.transform, "Base", new Vector3(0, 0.6f, 0), Vector3.zero, Vector3.one * 0.55f, null, true);
+        float alturaBase = C.Medir(basePesada).max.y;
         Pieza(raiz.transform, PrimitiveType.Cylinder, "Marca_Suelo", new Vector3(0, 0.01f, 0), Vector3.zero, new Vector3(2.3f, 0.005f, 2.3f), matAmarillo);
         foreach (var s in new[] { new Vector2(1, 1), new Vector2(-1, 1), new Vector2(1, -1), new Vector2(-1, -1) })
             Pieza(raiz.transform, PrimitiveType.Cylinder, "Perno", new Vector3(0.95f * s.x, 0.05f, 0.95f * s.y), Vector3.zero, new Vector3(0.14f, 0.05f, 0.14f), matAcero);
-        Pieza(raiz.transform, PrimitiveType.Cylinder, "Pedestal", new Vector3(0, 1.55f, 0), Vector3.zero, new Vector3(0.45f, 0.45f, 0.45f), matMetalOscuro);
 
+        // Modelo: la malla raíz es el pedestal y el hijo "turret" la cabeza giratoria.
+        const float escala = 2.6f;
+        var modelo = InstanciarModelo(ModeloTorreta, raiz.transform, "Modelo_Torreta", Vector3.zero, 0f, escala, null);
+        foreach (var r in modelo.GetComponentsInChildren<Renderer>())
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+                mats[i] = mats[i] == null ? matMetalOscuro
+                        : mats[i].name == "metalRed" ? matAmarillo
+                        : mats[i].name == "metal" ? matAcero
+                        : mats[i].name == "dark" ? matGoma : matMetalOscuro;
+            r.sharedMaterials = mats;
+        }
+        var cabezaModelo = modelo.transform.Find("turret");
+        Bounds bp = C.Medir(modelo);
+        modelo.transform.position += new Vector3(suelo.x - bp.center.x, alturaBase - bp.min.y, suelo.z - bp.center.z);
+
+        Bounds bc = C.Medir(cabezaModelo.gameObject);
         var cabeza = new GameObject("Cabeza").transform;
         cabeza.SetParent(raiz.transform, false);
-        cabeza.SetPositionAndRotation(suelo + Vector3.up * 2.1f, Quaternion.Euler(0, rotY, 0));
+        cabeza.position = new Vector3(suelo.x, bc.center.y, suelo.z);
         var inc = Hijo(cabeza, "Inclinacion", Vector3.zero);
-        PiezaPack(C.Prop("Pipe_Connector"), inc, "Anillo_Giro", new Vector3(0, -0.18f, 0), new Vector3(0, 0, 90), Vector3.one * 0.11f);
-        PiezaPack(C.Prop("Liquid_Container_Horizontal_Small"), inc, "Cuerpo", new Vector3(0, 0, -0.05f), new Vector3(0, 90, 0), Vector3.one * 0.085f);
-        Pieza(inc, PrimitiveType.Cube, "Blindaje_I", new Vector3(-0.27f, 0, 0.05f), Vector3.zero, new Vector3(0.06f, 0.38f, 0.7f), matAmarillo);
-        Pieza(inc, PrimitiveType.Cube, "Blindaje_D", new Vector3(0.27f, 0, 0.05f), Vector3.zero, new Vector3(0.06f, 0.38f, 0.7f), matAmarillo);
-        PiezaPack(C.Prop("Pipe_Tile_Short"), inc, "Canon", new Vector3(0, 0.05f, 0.55f), new Vector3(0, 90, 0), Vector3.one * 0.08f);
-        var bobina = Hijo(inc, "Bobina", new Vector3(0, 0.05f, 0.8f));
-        PiezaPack(C.Prop("Electric_Pillar_Element"), bobina, "Emisor", Vector3.zero, new Vector3(0, 90, 0), Vector3.one * 0.13f);
-        PiezaPack(C.Prop("Pipe_Connector"), inc, "Boquilla", new Vector3(0, 0.05f, 1.0f), new Vector3(0, 90, 0), Vector3.one * 0.06f);
-        var orbe = Pieza(inc, PrimitiveType.Sphere, "Orbe_Carga", new Vector3(0, 0.05f, 1.06f), Vector3.zero, Vector3.one * 0.001f, matAmbar);
-        var nucleo = Pieza(inc, PrimitiveType.Sphere, "Nucleo", new Vector3(0, 0.27f, -0.3f), Vector3.zero, Vector3.one * 0.24f, matCian).GetComponent<Renderer>();
+        cabezaModelo.SetParent(inc, true);
+        cabezaModelo.position += new Vector3(suelo.x - bc.center.x, 0f, suelo.z - bc.center.z);
+        float frente = bc.extents.z;
+
+        // Señales: sensor de adquisición, núcleo trasero, LED laterales y orbe de carga en la boca.
         var indicadores = new System.Collections.Generic.List<Renderer>
         {
-            Pieza(inc, PrimitiveType.Sphere, "Sensor", new Vector3(0.2f, 0.16f, 0.38f), Vector3.zero, Vector3.one * 0.1f, matRojo).GetComponent<Renderer>(),
+            Pieza(inc, PrimitiveType.Sphere, "Sensor", new Vector3(0, bc.extents.y + 0.05f, frente * 0.55f), Vector3.zero, Vector3.one * 0.16f, matRojo).GetComponent<Renderer>(),
         };
-        for (int i = 0; i < 3; i++)
+        foreach (float sx in new[] { -1f, 1f })
+            for (int i = 0; i < 3; i++)
+                indicadores.Add(Pieza(inc, PrimitiveType.Cube, "LED_" + i, new Vector3((bc.extents.x + 0.01f) * sx, 0.12f - 0.1f * i, -frente * 0.4f), Vector3.zero, new Vector3(0.03f, 0.05f, 0.08f), matRojo).GetComponent<Renderer>());
+        var nucleo = Pieza(inc, PrimitiveType.Sphere, "Nucleo", new Vector3(0, 0.05f, -frente - 0.05f), Vector3.zero, Vector3.one * 0.26f, matCian).GetComponent<Renderer>();
+        // Dos cañones que sobresalen de las cápsulas laterales, con bocas que se encienden al cargar.
+        float xCanon = bc.extents.x * 0.78f;
+        foreach (float sx in new[] { -1f, 1f })
         {
-            indicadores.Add(Pieza(inc, PrimitiveType.Cube, "LED_" + i, new Vector3(0.305f, 0.12f - 0.08f * i, -0.1f), Vector3.zero, new Vector3(0.02f, 0.04f, 0.06f), matRojo).GetComponent<Renderer>());
-            indicadores.Add(Pieza(inc, PrimitiveType.Cube, "LED_" + i, new Vector3(-0.305f, 0.12f - 0.08f * i, -0.1f), Vector3.zero, new Vector3(0.02f, 0.04f, 0.06f), matRojo).GetComponent<Renderer>());
+            Barra(inc, "Canon", new Vector3(xCanon * sx, -0.05f, frente - 0.2f), new Vector3(xCanon * sx, -0.05f, frente + 0.55f), 0.17f, matMetalOscuro);
+            indicadores.Add(Pieza(inc, PrimitiveType.Cylinder, "Boca_Canon", new Vector3(xCanon * sx, -0.05f, frente + 0.56f), new Vector3(90, 0, 0), new Vector3(0.12f, 0.01f, 0.12f), matRojo).GetComponent<Renderer>());
         }
+        var orbe = Pieza(inc, PrimitiveType.Sphere, "Orbe_Carga", new Vector3(0, 0f, frente + 0.3f), Vector3.zero, Vector3.one * 0.001f, matAmbar);
 
-        // La cabeza se escala para guardar proporción con la base; la boca (fuera de la inclinación) se ajusta igual.
-        const float escalaCabeza = 1.35f;
-        inc.localScale = Vector3.one * escalaCabeza;
-        var boca = Hijo(cabeza, "Boca", new Vector3(0, 0.05f, 1.1f) * escalaCabeza);
-        var luz = C.Luz(cabeza, "Luz", cabeza.position + Vector3.up * 0.6f, Color.red, 4f, 6f);
+        var boca = Hijo(cabeza, "Boca", new Vector3(0, 0f, frente + 0.4f));
+        var luz = C.Luz(cabeza, "Luz", cabeza.position + Vector3.up * 0.9f, Color.red, 4f, 6f);
         var chispas = Chispas(cabeza, new Vector3(0, 0.1f, 0.3f));
+        cabeza.rotation = Quaternion.Euler(0, rotY, 0);
 
         var laserGO = new GameObject("Laser");
         laserGO.transform.SetParent(cabeza, false);
@@ -269,7 +272,7 @@ public static partial class ConstructorFabricaAmpliada
 
         var vision = raiz.AddComponent<VisionEnemigo>();
         Set(vision, "ojo", cabeza);
-        Set(vision, "alcance", 15f);
+        Set(vision, "alcance", 17f);
         Set(vision, "anguloVision", 140f);
         var t = raiz.AddComponent<TorretaElectrica>();
         Set(t, "cabeza", cabeza);
@@ -278,18 +281,21 @@ public static partial class ConstructorFabricaAmpliada
         Set(t, "laser", laser);
         Set(t, "materialProyectil", matProyectil);
         Set(t, "encendidaAlEmpezar", encendida);
+        Set(t, "tiempoCarga", 0.95f);
+        Set(t, "tiempoRecarga", 1.3f);
+        Set(t, "velocidadProyectil", 13f);
+        Set(t, "duracionAturdida", 3.5f);
 
         var anim = raiz.AddComponent<VisualTorreta>();
         Set(anim, "inclinacion", inc);
-        Set(anim, "bobina", bobina);
         Set(anim, "orbe", orbe.transform);
         Set(anim, "boca", boca);
         Set(anim, "nucleo", new Object[] { nucleo });
         Set(anim, "indicadores", indicadores.ToArray());
         Set(anim, "chispas", chispas);
+        Set(anim, "tiempoCarga", 0.95f);
         return t;
     }
-
     // =====================================================================
     // Utilidades de modelado
     // =====================================================================

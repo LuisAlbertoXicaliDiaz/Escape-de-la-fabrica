@@ -88,6 +88,7 @@ public class ObjectiveManager : MonoBehaviour
     }
 
     public int Progreso(string id) => Buscar(id)?.progreso ?? 0;
+    public int Requerido(string id) => Buscar(id)?.requerido ?? 1;
 
     /// <summary>Texto del objetivo con su contador, por ejemplo "Reactiva los nodos eléctricos (1/3)".</summary>
     public static string Formatear(Objetivo o) =>

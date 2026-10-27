@@ -1,0 +1,189 @@
+[PRUEBA] OK   Al llegar con la evacuación activa: acceso concedido y el portón se abre solo (Abierta)
+[PRUEBA] OK   Al salir al menú el tiempo y el audio se restablecen
+[PRUEBA] OK   Al soltar Shift deja de rodar
+[PRUEBA] OK   Almacén -> almacén automatizado conectados
+[PRUEBA] OK   Apartarse durante el aviso esquiva el golpe del dron (fallados 1, vida 4)
+[PRUEBA] OK   Cada nivel tiene su imagen de vista previa (2)
+[PRUEBA] OK   Calderas -> centro de seguridad conectados
+[PRUEBA] OK   Centinela_Exterior ataca a R-01 en el punto más lejano de su ruta (a 24 m de su inicio; estado Persecucion; R-01 en (20.0, 1.1, 146.0), enemigo en (20.0, 0.1, 146.0), distancia plana 0.0)
+[PRUEBA] OK   Centinela_Exterior: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Centinela_Generadores ataca a R-01 en el punto más lejano de su ruta (a 23 m de su inicio; estado Persecucion; R-01 en (66.0, 1.1, 77.0), enemigo en (66.0, 0.1, 77.0), distancia plana 0.0)
+[PRUEBA] OK   Centinela_Generadores: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Centinela_Muelle ataca a R-01 en el punto más lejano de su ruta (a 26 m de su inicio; estado Persecucion; R-01 en (4.0, 1.1, 100.0), enemigo en (4.0, 0.1, 100.0), distancia plana 0.0)
+[PRUEBA] OK   Centinela_Muelle: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Componente de la planta de generadores recogido
+[PRUEBA] OK   Componente del almacén automatizado recogido
+[PRUEBA] OK   Componente del armario secreto recogido
+[PRUEBA] OK   Componente del contenedor mirador recogido (8/9)
+[PRUEBA] OK   Componente del final de la pasarela recogido
+[PRUEBA] OK   Componente secreto 1 recogido (1/9)
+[PRUEBA] OK   Componente secreto 2 recogido (2)
+[PRUEBA] OK   Componente secreto 3 (plataforma alta) recogido (3)
+[PRUEBA] OK   Con 0 de vida R-01 queda desactivado
+[PRUEBA] OK   Con Shift el modelo llega a la animación de bola (0.83 s)
+[PRUEBA] OK   Con la evacuación activa suena la música de alarma
+[PRUEBA] OK   Con la pantalla de victoria no se abre el menú de pausa
+[PRUEBA] OK   Con la tarjeta, la compuerta del laboratorio se abre
+[PRUEBA] OK   Con los nodos, el interruptor de seguridad recibe energía
+[PRUEBA] OK   Con teclado, la selección parte de JUGAR
+[PRUEBA] OK   Cruzar la salida norte da la victoria
+[PRUEBA] OK   Cruzar las placas en la fase segura no hace daño (z=63.6)
+[PRUEBA] OK   Desconectada desde el centro de seguridad, la alarma ya no enciende la torreta del muelle
+[PRUEBA] OK   Desde el acceso, el atajo indica que está bloqueado: 'Atajo bloqueado desde el otro lado'
+[PRUEBA] OK   Desde el muelle se abre el atajo a la fundición
+[PRUEBA] OK   Desde el taller, el atajo indica que está bloqueado: 'Atajo bloqueado desde el otro lado'
+[PRUEBA] OK   Desde la fundición, el atajo al muelle está bloqueado: 'Atajo bloqueado desde el otro lado'
+[PRUEBA] OK   Desde la pausa se vuelve al menú principal (MenuPrincipal)
+[PRUEBA] OK   Dron_Almacen ataca a R-01 en el punto más lejano de su ruta (a 46 m de su inicio; estado Persecucion; R-01 en (-52.0, 1.1, 24.5), enemigo en (-52.0, 2.3, 24.5), distancia plana 0.0)
+[PRUEBA] OK   Dron_Almacen: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Dron_Automatizado ataca a R-01 en el punto más lejano de su ruta (a 46 m de su inicio; estado Persecucion; R-01 en (-52.8, 1.1, -36.0), enemigo en (-52.8, 2.3, -36.0), distancia plana 0.0)
+[PRUEBA] OK   Dron_Automatizado: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Dron_Calderas ataca a R-01 en el punto más lejano de su ruta (a 33 m de su inicio; estado Persecucion; R-01 en (-50.0, 1.1, 82.0), enemigo en (-50.0, 2.3, 82.0), distancia plana 0.0)
+[PRUEBA] OK   Dron_Calderas: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Dron_Exterior ataca a R-01 en el punto más lejano de su ruta (a 44 m de su inicio; estado Persecucion; R-01 en (54.0, 1.1, 182.0), enemigo en (54.0, 2.3, 182.0), distancia plana 0.0)
+[PRUEBA] OK   Dron_Exterior: su ruta llega al punto más lejano (PathComplete)
+[PRUEBA] OK   Drones y centinelas tienen su diseño visual (4 drones, 3 centinelas)
+[PRUEBA] OK   Drones y centinelas usan modelos animados (7/7)
+[PRUEBA] OK   El HUD de juego existe (1 canvas en escena)
+[PRUEBA] OK   El HUD muestra el objetivo opcional de seguridad: 'Desconecta la torreta del muelle desde el centro de seguridad'
+[PRUEBA] OK   El HUD muestra el objetivo opcional: 'Restaura los 3 generadores de la planta con el pulso (0/3)'
+[PRUEBA] OK   El atajo conecta con el taller: x=-11.5
+[PRUEBA] OK   El atajo conecta pasillos y acceso eléctrico: x=-11.4
+[PRUEBA] OK   El atajo del taller no se abre desde el taller
+[PRUEBA] OK   El atajo no se abre desde el lado equivocado
+[PRUEBA] OK   El atajo se abre desde el almacén automatizado
+[PRUEBA] OK   El atajo se abre desde los pasillos
+[PRUEBA] OK   El aturdimiento termina (Investigacion)
+[PRUEBA] OK   El centinela está sobre el NavMesh
+[PRUEBA] OK   El centinela exterior está sobre el NavMesh
+[PRUEBA] OK   El centro de seguridad no permite saltarse la puerta de seguridad
+[PRUEBA] OK   El dron NO ve a R-01 a su espalda
+[PRUEBA] OK   El dron NO ve a R-01 a través de un contenedor
+[PRUEBA] OK   El dron SÍ ve a R-01 con línea de visión libre
+[PRUEBA] OK   El dron del almacén está sobre el NavMesh
+[PRUEBA] OK   El dron hace 1 de daño al alcanzarlo (vida 4)
+[PRUEBA] OK   El dron pasa por alerta y persecución al ver a R-01
+[PRUEBA] OK   El dron vuela a su altura (y=2.28)
+[PRUEBA] OK   El golpe del dron se anuncia antes de llegar (0.45 s de aviso)
+[PRUEBA] OK   El interruptor conserva PulseSwitch y su collider, con el módulo de energía en lugar del cubo
+[PRUEBA] OK   El jugador tiene AnimacionRobot y Animator
+[PRUEBA] OK   El menú tiene EventSystem para los clics
+[PRUEBA] OK   El modelo del centinela tiene escala de juego y apoya en el suelo (2.03 m de alto)
+[PRUEBA] OK   El modelo del dron está animado
+[PRUEBA] OK   El modelo sigue pegado al jugador (sin deriva por root motion)
+[PRUEBA] OK   El nivel tiene menú de pausa
+[PRUEBA] OK   El nivel usa el cielo panorámico
+[PRUEBA] OK   El objetivo opcional no cambia el objetivo principal (seguridad)
+[PRUEBA] OK   El panel corta las placas electrificadas de la planta
+[PRUEBA] OK   El panel desconecta la torreta
+[PRUEBA] OK   El panel desconecta para siempre la torreta del muelle
+[PRUEBA] OK   El portón cerrado tapa todo el hueco y la salida (ExitTrigger) queda detrás
+[PRUEBA] OK   El portón de la salida norte empieza cerrado
+[PRUEBA] OK   El portón del muelle lleva al sector exterior (aún sin victoria): z=136.2
+[PRUEBA] OK   El portón exterior se ha abierto
+[PRUEBA] OK   El progreso se conserva al reaparecer
+[PRUEBA] OK   El proyectil puede alcanzar a R-01 (vida 5 -> 4)
+[PRUEBA] OK   El pulso abre el armario secreto del centro de seguridad
+[PRUEBA] OK   El pulso abre el panel secreto del laboratorio
+[PRUEBA] OK   El pulso aturde a la torreta de la pasarela
+[PRUEBA] OK   El pulso aturde a la torreta que protege el panel
+[PRUEBA] OK   El pulso aturde al centinela
+[PRUEBA] OK   El pulso aturde al dron: Aturdido
+[PRUEBA] OK   El pulso reactiva el nodo B (nodos 1/3)
+[PRUEBA] OK   El script de demostración RobotFreeAnim está desactivado
+[PRUEBA] OK   El selector cambia el estilo del R-01 del menú (Industrial original)
+[PRUEBA] OK   El vapor avisa y luego daña al contacto (vida 4)
+[PRUEBA] OK   El visor es de cristal (ya no tapa los ojos)
+[PRUEBA] OK   En el menú R-01 mira hacia la cámara (16° de desvío)
+[PRUEBA] OK   En el menú suena su música
+[PRUEBA] OK   En el nivel R-01 lleva el estilo elegido en el menú
+[PRUEBA] OK   En pausa R-01 no se mueve
+[PRUEBA] OK   En pausa se desactivan el control de R-01 y la cámara, y se libera el cursor
+[PRUEBA] OK   Entrar en producción completa 'explorar' (z=24.1)
+[PRUEBA] OK   Esc pausa el juego (tiempo detenido y efectos en silencio)
+[PRUEBA] OK   Escalera, rellano y reja abierta llevan a la pasarela: (101.00, 3.08, 104.68)
+[PRUEBA] OK   Generador 2 reactivado (1/3)
+[PRUEBA] OK   HUD muestra el primer objetivo: Explora el taller y entra en la nave de producción
+[PRUEBA] OK   Hay 5 torretas con diseño visual (5/5)
+[PRUEBA] OK   Hay 9 componentes opcionales en el nivel (9)
+[PRUEBA] OK   Hay 9 estilos de R-01 (9)
+[PRUEBA] OK   Hay camino transitable del portón a la salida norte
+[PRUEBA] OK   Hay exactamente 7 enemigos patrulla (4 drones y 3 centinelas)
+[PRUEBA] OK   Hay una torreta defendiendo el sector exterior
+[PRUEBA] OK   Indicación contextual junto al registro: 'Leer registro: Registro 01 — Turno de noche'
+[PRUEBA] OK   Inmunidad tras aturdir: un segundo pulso inmediato no lo neutraliza
+[PRUEBA] OK   Interruptor activado; la puerta aún no se abre con ese pulso
+[PRUEBA] OK   Invulnerabilidad: sin daño repetido inmediato
+[PRUEBA] OK   JUGAR abre el selector de niveles (2 tarjetas, la primera seleccionada)
+[PRUEBA] OK   Jugar carga el nivel con R-01 controlable
+[PRUEBA] OK   La compuerta del laboratorio pide la tarjeta: 'Laboratorio bloqueado: necesitas la tarjeta de acceso'
+[PRUEBA] OK   La escalera (orientada por medición) sube a la plataforma del generador 2: (85.52, 3.08, 43.99)
+[PRUEBA] OK   La escalera sube a la plataforma de carga de 1 m: y=2.08
+[PRUEBA] OK   La escalera sube al bloque de 1 m: y=2.08
+[PRUEBA] OK   La geometría visual de los enemigos no tiene colliders (0)
+[PRUEBA] OK   La indicación se oculta al alejarse
+[PRUEBA] OK   La interfaz de pausa es visible
+[PRUEBA] OK   La interfaz de pausa se oculta al continuar
+[PRUEBA] OK   La música sigue sonando en pausa
+[PRUEBA] OK   La palanca activa la secuencia de escape
+[PRUEBA] OK   La pasarela une las dos plataformas: (91.03, 3.08, 61.00)
+[PRUEBA] OK   La prensa daña a R-01 si está debajo al caer (vida 5 -> 3)
+[PRUEBA] OK   La prensa expulsa a R-01: no queda atrapado ((20.00, 1.08, 113.20))
+[PRUEBA] OK   La puerta de seguridad se abre y completa el objetivo
+[PRUEBA] OK   La ruta elevada (escalera, bloque, rampa) llega a lo alto del contenedor: (-10.00, 6.21, 127.70)
+[PRUEBA] OK   La tarjeta de acceso es una credencial con marco luminoso, haz y luz
+[PRUEBA] OK   La torreta avisa (carga) antes de disparar
+[PRUEBA] OK   La torreta suelta chispas al recibir el pulso
+[PRUEBA] OK   La victoria no llega hasta cruzar el portón
+[PRUEBA] OK   La victoria ofrece pasar al nivel 2 (tecla N)
+[PRUEBA] OK   La victoria se dispara una sola vez (1)
+[PRUEBA] OK   La válvula corta el vapor
+[PRUEBA] OK   La zona de caída devuelve al punto de control
+[PRUEBA] OK   Laboratorio -> planta de generadores conectados
+[PRUEBA] OK   Las 5 torretas usan el modelo nuevo (5)
+[PRUEBA] OK   Las baterías tienen su célula verde y luz (10/10)
+[PRUEBA] OK   Las muestras eligen un estilo directamente (Dorado especial)
+[PRUEBA] OK   Las placas dañan durante la descarga (vida 2)
+[PRUEBA] OK   Las placas no dañan mientras están inactivas
+[PRUEBA] OK   Los botones del menú abren su panel y Esc vuelve al principal (4/4)
+[PRUEBA] OK   Los ojos de R-01 brillan
+[PRUEBA] OK   Los tres generadores completan el objetivo opcional
+[PRUEBA] OK   Ningún punto de control deja a R-01 dentro de geometría (0)
+[PRUEBA] OK   No acelera antes de cerrarse en bola (máx 5.0 m/s)
+[PRUEBA] OK   Nodo A reactivado: los tres nodos completos
+[PRUEBA] OK   Nodo C reactivado (nodos 2/3)
+[PRUEBA] OK   P reanuda el juego y devuelve el control
+[PRUEBA] OK   Pantalla de victoria visible
+[PRUEBA] OK   Pierde a R-01, investiga y vuelve a patrullar
+[PRUEBA] OK   Planta de generadores -> fundición conectadas
+[PRUEBA] OK   Punto de control del sector exterior activado
+[PRUEBA] OK   Punto de control junto al almacén activado
+[PRUEBA] OK   R reinicia con un fundido a negro
+[PRUEBA] OK   R reinicia el nivel desde el principio
+[PRUEBA] OK   R-01 aparece apoyado: (0.00, 1.08, 6.00)
+[PRUEBA] OK   R-01 tiene 9 estilos y aplica el elegido
+[PRUEBA] OK   Reaparece en el último punto de control con la vida completa: (-11.50, 1.08, 35.00)
+[PRUEBA] OK   Recoger la tarjeta completa el objetivo
+[PRUEBA] OK   Recompensa: la escoria caliente se apaga
+[PRUEBA] OK   Recompensa: la reja de la pasarela de la fundición se abre
+[PRUEBA] OK   Rodando alcanza la velocidad de sprint (8.3 m/s)
+[PRUEBA] OK   Se entra a la sala de calderas desde los pasillos: z=76.0
+[PRUEBA] OK   Se entra a la sala secreta por el hueco entre los tablones: x=-62.5
+[PRUEBA] OK   Se entra al almacén por el hueco del muro oeste: x=-23.9
+[PRUEBA] OK   Se entra al laboratorio: x=19.5
+[PRUEBA] OK   Se llega al muelle de carga: z=82.6
+[PRUEBA] OK   Se salta a la plataforma de carga de 2 m: (-33.55, 3.08, 11.99)
+[PRUEBA] OK   Se salta del bloque de 1 m al de 2 m: (-37.14, 3.08, 92.48)
+[PRUEBA] OK   Se salta el hueco de la pasarela: (101.50, 3.08, 111.17)
+[PRUEBA] OK   Sin abrir la puerta de seguridad, el acceso al muelle está bloqueado: 'Bloqueo de seguridad activo: abre primero la puerta de seguridad'
+[PRUEBA] OK   Sin errores ni excepciones en la consola durante la prueba (0)
+[PRUEBA] OK   Sin los tres nodos, el interruptor de seguridad no responde
+[PRUEBA] OK   Sin tarjeta, la compuerta del laboratorio no se abre
+[PRUEBA] OK   Suena la música de exploración
+[PRUEBA] OK   Todos los enemigos están sobre el NavMesh (7/7)
+[PRUEBA] OK   Tras la puerta de seguridad, el acceso del centro de seguridad al muelle se abre
+[PRUEBA] OK   Tras reiniciar no se duplican las interfaces (1 -> 1)
+[PRUEBA] OK   Tras reiniciar no se duplican los enemigos
+[PRUEBA] OK   Vida inicial 5
+[PRUEBA] RESULTADO ok=187 fallos=0
+[PRUEBA] Sprint: el modelo se cierra en bola a los 0.83 s; velocidad antes 5.0, rodando 8.3

@@ -75,15 +75,18 @@ public static partial class ConstructorFabricaAmpliada
         ConstruirExpansion(nivel);
         Decorar(nivel);
         ConstruirExteriorAmpliado(C.Grupo(nivel, "Horizonte"));
+        ConstruirComplejoIndustrial(C.Grupo(nivel, "Complejo_Industrial"));
         AjustarPostes(nivel);
 
         HornearNavMesh(escena, nivel);
         CrearEnemigos(C.Grupo(nivel, "Enemigos"));
         ConfigurarSistemas(escena);
+        Ambientar(escena, nivel);
 
         EditorSceneManager.MarkSceneDirty(escena);
         EditorSceneManager.SaveScene(escena);
         C.AnadirABuildSettings(Escena);
+        OrdenarBuildSettings();
         C.Informe.Add("Escena guardada: " + Escena);
         Debug.Log("[ConstructorAmpliado] " + string.Join("\n", C.Informe));
     }
@@ -448,12 +451,7 @@ public static partial class ConstructorFabricaAmpliada
         C.Colocar(C.Prop("Container_01_Gray"), sur, 90, new Vector3(-30, 0, -55), new Vector3(0.5f, 0, 0.5f));
         C.Colocar(C.Prop("Container_01_Red"), sur, 90, new Vector3(-30, 5.16f, -55), new Vector3(0.5f, 0, 0.5f));
 
-        // Niebla suave: funde el horizonte y da profundidad sin ocultar el nivel.
-        RenderSettings.fog = true;
-        RenderSettings.fogMode = FogMode.Linear;
-        RenderSettings.fogColor = new Color(0.62f, 0.68f, 0.74f);
-        RenderSettings.fogStartDistance = 90f;
-        RenderSettings.fogEndDistance = 420f;
+        // La niebla, el cielo y la luz se configuran en Ambientar (ConstructorFabricaAmpliada.Ambientacion.cs).
     }
 
     /// <summary>Estructura de hormigón a medio construir (pilares, vigas y forjados del Construction Set).</summary>
@@ -551,8 +549,9 @@ public static partial class ConstructorFabricaAmpliada
         superficie.BuildNavMesh();
         foreach (var o in apagados) o.SetActive(true);
 
-        string carpeta = Path.Combine(Path.GetDirectoryName(Escena), Path.GetFileNameWithoutExtension(Escena)).Replace('\\', '/');
-        if (!AssetDatabase.IsValidFolder(carpeta)) AssetDatabase.CreateFolder(Path.GetDirectoryName(Escena).Replace('\\', '/'), Path.GetFileNameWithoutExtension(Escena));
+        string rutaEscena = escena.path; // cada nivel guarda su NavMesh junto a su escena
+        string carpeta = Path.Combine(Path.GetDirectoryName(rutaEscena), Path.GetFileNameWithoutExtension(rutaEscena)).Replace('\\', '/');
+        if (!AssetDatabase.IsValidFolder(carpeta)) AssetDatabase.CreateFolder(Path.GetDirectoryName(rutaEscena).Replace('\\', '/'), Path.GetFileNameWithoutExtension(rutaEscena));
         string ruta = carpeta + "/NavMesh_Nivel.asset";
         AssetDatabase.DeleteAsset(ruta);
         AssetDatabase.CreateAsset(superficie.navMeshData, ruta);
@@ -571,7 +570,8 @@ public static partial class ConstructorFabricaAmpliada
     // Sistemas: jugador, objetivos, HUD, interruptor y salida
     // =====================================================================
 
-    static void ConfigurarSistemas(Scene escena)
+    /// <summary>Componentes de R-01 comunes a los dos niveles: vida, interacción, sonido, animación y estilo.</summary>
+    static void ConfigurarJugador(Scene escena)
     {
         var jugador = C.Raiz(escena, "Player");
         jugador.AddComponent<PlayerHealth>();
@@ -588,7 +588,16 @@ public static partial class ConstructorFabricaAmpliada
             Set(anim, "animator", animator);
             if (animator.GetComponent<IgnorarMovimientoRaiz>() == null) animator.gameObject.AddComponent<IgnorarMovimientoRaiz>();
             C.Informe.Add("Animación del robot conectada a " + animator.name + " (RobotFreeAnim desactivado en la escena).");
+            ConfigurarAparienciaRobot(animator.gameObject);
         }
+    }
+
+    static void ConfigurarSistemas(Scene escena)
+    {
+        ConfigurarJugador(escena);
+        // Al ganar, la pantalla de victoria ofrece pasar al segundo nivel (el Núcleo).
+        var victoria = Object.FindAnyObjectByType<VictoryScreen>();
+        if (victoria != null) Set(victoria, "siguienteEscena", CatalogoNiveles.Siguiente(CatalogoNiveles.EscenaNivel1));
 
         var gestor = C.Raiz(escena, "GestorNivel");
         var objetivos = gestor.AddComponent<ObjectiveManager>();
@@ -617,6 +626,7 @@ public static partial class ConstructorFabricaAmpliada
         Set(activador, "mensaje", "Energía restaurada: el interruptor de seguridad vuelve a funcionar");
         var luzInterruptor = GameObject.Find("Luz_Interruptor");
         if (luzInterruptor != null) Set(activador, "indicador", luzInterruptor.GetComponent<Light>());
+        VestirInterruptor(escena);
 
         var observador = gestor.AddComponent<ObjetivoPuertaAbierta>();
         Set(observador, "puerta", C.Raiz(escena, "Puerta").GetComponent<PulseDoor>());
@@ -630,7 +640,7 @@ public static partial class ConstructorFabricaAmpliada
         // La salida pasa al portón norte del sector exterior.
         var salida = C.Raiz(escena, "Exit");
         salida.transform.position = SalidaExterior;
-        salida.transform.localScale = new Vector3(7f, 5f, 1.2f);
+        salida.transform.localScale = new Vector3(7f, 5f, 2f); // detrás del portón animado (SalidaFinal)
 
         ConectarExpansion(escena);
     }
@@ -759,11 +769,10 @@ public static partial class ConstructorFabricaAmpliada
                 Esfera(raiz.transform, "Brillo", Vector3.zero, 0.25f, matAmbar);
                 break;
             case global::Recogible.TipoRecogible.Bateria:
-                SinColliders(C.Colocar(C.Prop("Container_Small_Cylinder"), raiz.transform, 0, pos, new Vector3(0.5f, 0.5f, 0.5f), "Visual", 0.4f));
-                Caja(raiz.transform, "Carga", pos + Vector3.up * 0.33f, new Vector3(0.3f, 0.06f, 0.3f), 0, matVerde);
+                VisualBateria(raiz.transform, pos);
                 break;
             case global::Recogible.TipoRecogible.Tarjeta:
-                Caja(raiz.transform, "Tarjeta", pos, new Vector3(0.55f, 0.04f, 0.35f), 0, matCian);
+                VisualTarjeta(raiz.transform, pos);
                 break;
             case global::Recogible.TipoRecogible.Registro:
                 Caja(raiz.transform, "Terminal", pos, new Vector3(0.6f, 0.4f, 0.06f), 0, matCian);
@@ -1006,6 +1015,7 @@ public static partial class ConstructorFabricaAmpliada
         matLaser = AssetDatabase.LoadAssetAtPath<Material>(rutaLaser);
         if (matLaser == null) { matLaser = new Material(matParticulas); AssetDatabase.CreateAsset(matLaser, rutaLaser); }
         CrearMaterialesEnemigos();
+        PrepararModelosEnemigos();
     }
 
     static Material Emisivo(string nombre, Color color)
@@ -1107,11 +1117,13 @@ public static partial class ConstructorFabricaAmpliada
             case bool b: p.boolValue = b; break;
             case string s: p.stringValue = s; break;
             case Color col: p.colorValue = col; break;
+            case Vector3 v3: p.vector3Value = v3; break;
             case Object[] arr:
                 p.arraySize = arr.Length;
                 for (int k = 0; k < arr.Length; k++) p.GetArrayElementAtIndex(k).objectReferenceValue = arr[k];
                 break;
             case Object ob: p.objectReferenceValue = ob; break;
+            case null when p.propertyType == SerializedPropertyType.ObjectReference: p.objectReferenceValue = null; break;
             default: throw new Exception("Tipo no soportado para " + campo);
         }
         so.ApplyModifiedPropertiesWithoutUndo();

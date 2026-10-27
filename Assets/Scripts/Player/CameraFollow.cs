@@ -68,8 +68,8 @@ public class CameraFollow : MonoBehaviour
     {
         if (objetivo == null) return;
 
-        // Escape libera el cursor.
-        if (Keyboard.current != null &&
+        // Escape libera el cursor (si la escena tiene menú de pausa, es el menú quien lo hace).
+        if (!MenuPausa.Presente && Keyboard.current != null &&
             Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             Cursor.lockState = CursorLockMode.None;
@@ -91,10 +91,10 @@ public class CameraFollow : MonoBehaviour
             Vector2 movimientoMouse = Mouse.current.delta.ReadValue();
 
             rotacionHorizontal +=
-                movimientoMouse.x * sensibilidadMouse;
+                movimientoMouse.x * sensibilidadMouse * Ajustes.Sensibilidad;
 
             rotacionVertical -=
-                movimientoMouse.y * sensibilidadMouse;
+                movimientoMouse.y * sensibilidadMouse * Ajustes.Sensibilidad;
 
             rotacionVertical = Mathf.Clamp(
                 rotacionVertical,

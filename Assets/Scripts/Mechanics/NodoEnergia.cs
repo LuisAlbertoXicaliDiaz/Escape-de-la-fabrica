@@ -45,7 +45,7 @@ public class NodoEnergia : MonoBehaviour
         if (objetivos != null)
         {
             objetivos.Progresar(objetivo);
-            if (hud != null) hud.MostrarMensaje(etiqueta + " reactivado (" + objetivos.Progreso(objetivo) + "/3)");
+            if (hud != null) hud.MostrarMensaje(etiqueta + " reactivado (" + objetivos.Progreso(objetivo) + "/" + objetivos.Requerido(objetivo) + ")");
         }
     }
 }
